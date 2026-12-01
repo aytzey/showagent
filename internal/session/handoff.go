@@ -1,6 +1,8 @@
 package session
 
 import (
+	"bufio"
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
@@ -9,7 +11,9 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -178,22 +182,130 @@ func codexTranscript(path string) ([]Turn, error) {
 	return readCodexTranscript(file)
 }
 
-func readCodexTranscript(reader io.Reader) ([]Turn, error) {
-	var turns []Turn
-	err := scanLines(reader, func(line []byte) {
-		var record codexLine
-		if err := json.Unmarshal(line, &record); err != nil || record.Type != "response_item" {
-			return
+// TranscriptTail returns the most recent limit turns and the exact total.
+func TranscriptTail(row Row, limit int) ([]Turn, int, error) {
+	if limit > 0 {
+		switch row.Provider {
+		case ProviderCodex:
+			if row.HandoffOnly || !codexIsRevisionPath(row.File) {
+				return readTranscriptTail(row.File, limit, codexTranscriptTurn)
+			}
+		case ProviderClaude:
+			return readTranscriptTail(row.File, limit, claudeTranscriptTurn)
 		}
-		role, text := codexMessage(record.Payload)
-		if keepTranscriptTurn(role, text) {
-			turns = append(turns, Turn{Role: role, Text: text})
-		}
-	})
-	if err != nil {
-		return nil, err
 	}
-	return turns, nil
+
+	turns, err := Transcript(row)
+	total := len(turns)
+	if limit > 0 && total > limit {
+		turns = turns[total-limit:]
+	}
+	return turns, total, err
+}
+
+func readTranscriptTail(path string, limit int, parse func([]byte) (Turn, bool)) ([]Turn, int, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer func() { _ = file.Close() }()
+	info, err := file.Stat()
+	if err != nil {
+		return nil, 0, err
+	}
+
+	var turns []Turn
+	err = walkReverseLines(file, info.Size(), true, func(line []byte) bool {
+		if turn, ok := parse(line); ok {
+			turns = append(turns, turn)
+		}
+		return len(turns) < limit
+	})
+	slices.Reverse(turns)
+	if err != nil || len(turns) < limit {
+		return turns, len(turns), err
+	}
+
+	// Keep both passes on the same file and size, even when an agent appends
+	// another turn or replaces its session while we read it.
+	total, err := countTranscriptTurns(file, info.Size(), parse)
+	return turns, total, err
+}
+
+func countTranscriptTurns(file io.ReaderAt, size int64, parse func([]byte) (Turn, bool)) (int, error) {
+	count := func(start, end int64) (int, error) {
+		total := 0
+		err := scanLinesBuffered(io.NewSectionReader(file, start, end-start), 4*1024*1024, func(line []byte) {
+			if _, ok := parse(line); ok {
+				total++
+			}
+		})
+		return total, err
+	}
+
+	// Only the bounded tail retains turns. The exact total needs a
+	// whole-file count, which can use two independent forward reads.
+	if size < 64*1024*1024 || runtime.GOMAXPROCS(0) < 2 {
+		return count(0, size)
+	}
+	middle := size / 2
+	reader := bufio.NewReaderSize(io.NewSectionReader(file, middle, size-middle), 64*1024)
+	for {
+		block, err := reader.ReadSlice('\n')
+		middle += int64(len(block))
+		if err == nil {
+			break
+		}
+		if err == io.EOF {
+			return count(0, size)
+		}
+		if err != bufio.ErrBufferFull {
+			return 0, err
+		}
+	}
+	var first int
+	var firstErr error
+	var wg sync.WaitGroup
+	wg.Go(func() { first, firstErr = count(0, middle) })
+	last, err := count(middle, size)
+	wg.Wait()
+	if firstErr != nil {
+		return 0, firstErr
+	}
+	return first + last, err
+}
+
+func codexTranscriptTurn(line []byte) (Turn, bool) {
+	// Allow escaped discriminator strings. The prefilter may admit false
+	// positives, but the JSON parser still decides what counts as a turn.
+	if (!bytes.Contains(line, []byte("\"message\"")) || !bytes.Contains(line, []byte("\"response_item\""))) &&
+		!bytes.Contains(line, []byte("\\u00")) {
+		return Turn{}, false
+	}
+	var record codexLine
+	if err := json.Unmarshal(line, &record); err != nil || record.Type != "response_item" {
+		return Turn{}, false
+	}
+	role, text := codexMessage(record.Payload)
+	return Turn{Role: role, Text: text}, keepTranscriptTurn(role, text)
+}
+
+func claudeTranscriptTurn(line []byte) (Turn, bool) {
+	if !bytes.Contains(line, []byte("\"user\"")) && !bytes.Contains(line, []byte("\"assistant\"")) &&
+		!bytes.Contains(line, []byte("\\u00")) {
+		return Turn{}, false
+	}
+	var record claudeRecord
+	if err := json.Unmarshal(line, &record); err != nil || record.Message == nil {
+		return Turn{}, false
+	}
+	role := record.Message.Role
+	text := cleanTranscriptText(textFromContent(record.Message.Content))
+	return Turn{Role: role, Text: text}, keepTranscriptTurn(role, text)
+}
+
+func readCodexTranscript(reader io.Reader) ([]Turn, error) {
+	return readTranscript(reader, codexTranscriptTurn)
 }
 
 func claudeTranscript(path string) ([]Turn, error) {
@@ -202,17 +314,14 @@ func claudeTranscript(path string) ([]Turn, error) {
 		return nil, err
 	}
 	defer func() { _ = file.Close() }()
+	return readTranscript(file, claudeTranscriptTurn)
+}
 
+func readTranscript(reader io.Reader, parse func([]byte) (Turn, bool)) ([]Turn, error) {
 	var turns []Turn
-	err = scanLines(file, func(line []byte) {
-		var record claudeRecord
-		if err := json.Unmarshal(line, &record); err != nil || record.Message == nil {
-			return
-		}
-		role := record.Message.Role
-		text := cleanTranscriptText(textFromContent(record.Message.Content))
-		if keepTranscriptTurn(role, text) {
-			turns = append(turns, Turn{Role: role, Text: text})
+	err := scanLines(reader, func(line []byte) {
+		if turn, ok := parse(line); ok {
+			turns = append(turns, turn)
 		}
 	})
 	if err != nil {

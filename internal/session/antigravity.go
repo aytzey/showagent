@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -184,7 +185,11 @@ func antigravityUserText(content string) string {
 }
 
 func discoverAntigravity(home string) []Row {
-	workspaces := antigravityWorkspaces(filepath.Join(home, antigravityCLIDir))
+	return discoverAntigravityMatching(home, "")
+}
+
+func discoverAntigravityMatching(home, id string) []Row {
+	workspaces := sync.OnceValue(func() map[string]string { return antigravityWorkspaces(filepath.Join(home, antigravityCLIDir)) })
 
 	seen := map[string]bool{}
 	var rows []Row
@@ -197,14 +202,14 @@ func discoverAntigravity(home string) []Row {
 			continue
 		}
 		for _, entry := range entries {
-			if !entry.IsDir() || seen[entry.Name()] {
+			if !entry.IsDir() || seen[entry.Name()] || (id != "" && entry.Name() != id) {
 				continue
 			}
 			row, ok := parseAntigravity(filepath.Join(root, "brain", entry.Name()), entry.Name())
 			if !ok {
 				continue
 			}
-			row.CWD = workspaces[row.ID]
+			row.CWD = workspaces()[row.ID]
 			// Without its step database agy cannot reopen the conversation,
 			// but its transcript is still a valid hand-off source.
 			row.HandoffOnly = surface != antigravityCLIDir ||

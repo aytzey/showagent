@@ -548,22 +548,32 @@ func sessionIDFromPath(path string) string {
 // Codex inlines screenshots into tool-output records, and one such record must
 // not make an otherwise readable transcript impossible to hand off.
 func scanLines(r io.Reader, visit func([]byte)) error {
-	reader := bufio.NewReaderSize(r, 64*1024)
+	return scanLinesBuffered(r, 64*1024, visit)
+}
+
+func scanLinesBuffered(r io.Reader, size int, visit func([]byte)) error {
+	reader := bufio.NewReaderSize(r, size)
 	var line []byte
 	oversized := false
 	for {
 		chunk, err := reader.ReadSlice('\n')
-		if !oversized && len(line)+len(chunk) > scanBufferMax {
+		full := errors.Is(err, bufio.ErrBufferFull)
+		switch {
+		case oversized:
+		case len(line)+len(chunk) > scanBufferMax:
 			line, oversized = line[:0], true
-		}
-		if !oversized {
+		case full:
 			line = append(line, chunk...)
+		default:
+			if len(line) > 0 {
+				chunk = append(line, chunk...)
+			}
+			if len(chunk) > 0 {
+				visit(bytes.TrimRight(chunk, "\r\n"))
+			}
 		}
-		if errors.Is(err, bufio.ErrBufferFull) {
+		if full {
 			continue
-		}
-		if !oversized && len(line) > 0 {
-			visit(bytes.TrimRight(line, "\r\n"))
 		}
 		line, oversized = line[:0], false
 		if errors.Is(err, io.EOF) {
@@ -586,13 +596,18 @@ func reverseLines(path string, fn func(string) bool) error {
 		return err
 	}
 	defer func() { _ = file.Close() }()
-
 	info, err := file.Stat()
 	if err != nil {
 		return err
 	}
-	position := info.Size()
+	return walkReverseLines(file, info.Size(), false, func(line []byte) bool {
+		text := strings.TrimSpace(string(line))
+		return text == "" || fn(text)
+	})
+}
 
+// strict uses scanLines' record-size limit, including a terminating newline.
+func walkReverseLines(file io.ReaderAt, position int64, strict bool, fn func([]byte) bool) error {
 	// pending holds the fragments of the line currently being assembled, in
 	// reverse file order. truncated records that the line already exceeded
 	// scanBufferMax and its earlier bytes are being dropped.
@@ -600,29 +615,37 @@ func reverseLines(path string, fn func(string) bool) error {
 	pendingSize := 0
 	truncated := false
 
-	// emit joins first (the earliest fragment of the current line) with the
-	// pending fragments, resets the line state, and passes the line to fn.
-	// It reports whether scanning should continue.
+	// A record that fits in the current block needs no allocation or copy.
+	terminated := false
 	emit := func(first []byte) bool {
+		size := len(first) + pendingSize
+		if terminated {
+			size++
+		}
+		terminated = true
+		if strict && (truncated || size > scanBufferMax) {
+			pending, pendingSize, truncated = pending[:0], 0, false
+			return true
+		}
 		if truncated {
 			first = nil
 		}
-		line := make([]byte, 0, len(first)+pendingSize)
-		line = append(line, first...)
-		for i := len(pending) - 1; i >= 0; i-- {
-			line = append(line, pending[i]...)
+		line := first
+		if pendingSize > 0 {
+			line = make([]byte, 0, len(first)+pendingSize)
+			line = append(line, first...)
+			for i := len(pending) - 1; i >= 0; i-- {
+				line = append(line, pending[i]...)
+			}
 		}
-		pending = pending[:0]
-		pendingSize = 0
-		truncated = false
-		text := strings.TrimSpace(string(line))
-		if text == "" {
-			return true
-		}
-		return fn(text)
+		pending, pendingSize, truncated = pending[:0], 0, false
+		return len(line) == 0 || fn(line)
 	}
 
-	const blockSize = 64 * 1024
+	blockSize := 64 * 1024
+	if strict {
+		blockSize = 1024 * 1024
+	}
 	chunk := make([]byte, blockSize)
 	for position > 0 {
 		readSize := int64(blockSize)
