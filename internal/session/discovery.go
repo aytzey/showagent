@@ -18,11 +18,6 @@ type ProviderSessions struct {
 	Rows     []Row
 }
 
-// DiscoverProviders emits each provider as it finishes.
-func DiscoverProviders() <-chan ProviderSessions {
-	return discoverProviders(registry)
-}
-
 // Discovery owns a provider scan and its read-only CLI processes.
 type Discovery struct {
 	Results <-chan ProviderSessions

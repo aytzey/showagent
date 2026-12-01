@@ -3,12 +3,30 @@
 For installation and a first hand-off, see the [README](../README.md#quick-start).
 Run `showagent --help` for the commands available in your installed version.
 
+## Try a hand-off
+
+`showagent demo` reads a bundled Codex conversation, writes it in Claude
+Code's format in a temporary directory, and prints the conversation it reads
+back. The directory is removed at the end. Your history and project files stay
+untouched. The demo runs offline and requires only the showagent binary.
+
 ## Scripting
 
 `showagent list --json` returns an array sorted by most recent update first.
 The field names are a stable CLI contract. `updated` is an RFC 3339 timestamp
 or an empty string when the time is unknown. `first_message` and
 `last_message` are user-message previews.
+
+Narrow the table or JSON output with any combination of these filters:
+
+```sh
+showagent list --provider codex --workspace api-server --query "mock the clock" --json
+```
+
+`--provider` selects the agent to scan. `--workspace` matches a substring of
+the recorded workspace path. `--query` matches a phrase in that path or in
+the first or latest user prompt. Both text filters ignore case. Each result
+includes the full ID to pass to `info`, `resume`, or `convert`.
 
 ```json
 [

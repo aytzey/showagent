@@ -1549,7 +1549,7 @@ func (m model) emptyView() string {
 	lines = append(lines,
 		"",
 		th.hint.Render("Press i to Import conversation; press r to rescan local sessions."),
-		th.hint.Render("Press q to quit."),
+		th.hint.Render("Press q to quit. Try showagent demo for a sample hand-off."),
 	)
 	body := strings.Join(lines, "\n")
 	if m.width <= 0 || m.height <= 0 {

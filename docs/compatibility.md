@@ -17,6 +17,22 @@ test. This page distinguishes the checks we can report.
 
 ## Recorded checks
 
+### Finding and handing off a session, 2026-12-02
+
+On Linux amd64, the filtered CLI list selected the intended Codex ID from
+12 sample Codex, Claude Code, and Gemini sessions. Its conversion preview
+reported the expected 11 transferable turns. With empty agent homes and no
+agent executable on `PATH`, `showagent demo` wrote and read back the three
+sample turns in Claude format and removed the temporary store.
+
+In a separate native-reader check, **Codex CLI 0.172.0** opened the converted
+Claude-format fixture through `app-server thread/read` with `includeTurns`
+and returned three turns. To repeat that check with a local build:
+
+```sh
+python3 scripts/verify-handoff.py --binary ./showagent --codex "$(command -v codex)"
+```
+
 ### OpenCode 2.x adapter, 2026-11-11
 
 The `opencode-2.x` branch was checked on Linux amd64 with OpenCode **2.2.6**.

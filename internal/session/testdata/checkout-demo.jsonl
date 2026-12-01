@@ -1,0 +1,4 @@
+{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Why did checkout charge the same order twice?"}]}}
+{"type":"response_item","payload":{"type":"function_call","name":"read_file","arguments":"checkout.go"}}
+{"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Both webhook deliveries called charge(). The handler never checked the event ID."}]}}
+{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Add a test that delivers the same event twice and expects one charge."}]}}

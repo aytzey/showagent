@@ -14,7 +14,7 @@ func newClaudeTrimFixture(t *testing.T) (Row, []byte) {
 	t.Helper()
 	t.Setenv("CLAUDE_HOME", t.TempDir())
 	cwd := t.TempDir()
-	row, err := writeClaudeConverted(Row{CWD: cwd}, []Turn{
+	row, err := (claudeProvider{}).WriteConverted(Row{CWD: cwd}, []Turn{
 		{Role: "user", Text: "retain first user"},
 		{Role: "assistant", Text: "retain first answer"},
 		{Role: "user", Text: "remove this password=synthetic-secret"},

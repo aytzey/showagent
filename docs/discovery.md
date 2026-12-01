@@ -44,6 +44,12 @@ OpenCode versions that have been checked.
 
 ## When a session is missing
 
+If one agent is missing from an otherwise populated list, run
+`showagent list --provider opencode` (or substitute your agent). It scans
+that agent and, if the plain list is empty, shows its configured storage
+location and environment override. Remove any workspace or query filters
+before checking the store.
+
 Run `showagent list`. With no sessions found, it prints exactly which
 directories were scanned and which environment variables override them. The
 [supported agents table](../README.md#supported-agents) lists every store and

@@ -203,6 +203,56 @@ func TestUnknownListFlagExitsTwo(t *testing.T) {
 	}
 }
 
+func TestListFiltersKeepTheSessionID(t *testing.T) {
+	setFixtureHomes(t)
+	args := []string{"list", "--query", "LAST CODEX", "--provider", "codex", "--workspace", "WORK"}
+	code, output, errText := runCLI(t, args...)
+	if code != 0 || !strings.Contains(output, codexID) || strings.Contains(output, claudeID) {
+		t.Fatalf("table: %d %q %q", code, output, errText)
+	}
+	code, output, errText = runCLI(t, append(args, "--json")...)
+	var items []listItem
+	if err := json.Unmarshal([]byte(output), &items); err != nil || code != 0 || len(items) != 1 || items[0].ID != codexID {
+		t.Fatalf("json: %d %q %q", code, output, errText)
+	}
+	code, output, errText = runCLI(t, "list", "--provider", "claude", "--query", "last codex")
+	if code != 1 || output != "" || !strings.Contains(errText, "no sessions matched") {
+		t.Fatalf("no matching table row: %d %q %q", code, output, errText)
+	}
+	code, output, errText = runCLI(t, "list", "--workspace", "absent", "--json")
+	if code != 0 || strings.TrimSpace(output) != "[]" || errText != "" {
+		t.Fatalf("no matching JSON row: %d %q %q", code, output, errText)
+	}
+	code, _, errText = runCLI(t, "list", "--provider", "jcode")
+	if code != 1 || !strings.Contains(errText, "JCODE_HOME") || strings.Contains(errText, "CODEX_HOME") {
+		t.Fatalf("empty provider: %d %q", code, errText)
+	}
+	for _, bad := range [][]string{{"list", "--provider", "unknown"}, {"list", "--query"}, {"list", "--workspace", "--json"}, {"list", "extra"}} {
+		if code, _, _ := runCLI(t, bad...); code != 2 {
+			t.Errorf("%v: exit %d, want 2", bad, code)
+		}
+	}
+}
+
+func TestDemoRoundTripsInAnEmptyHome(t *testing.T) {
+	root := t.TempDir()
+	for _, key := range []string{"HOME", "USERPROFILE", "CLAUDE_HOME", "CODEX_HOME", "TMPDIR", "TMP", "TEMP"} {
+		t.Setenv(key, root)
+	}
+	t.Setenv("PATH", "")
+	code, output, errText := runCLI(t, "demo")
+	if code != 0 || errText != "" || strings.Count(output, "  user:") != 2 ||
+		!strings.Contains(output, "  assistant: Both webhook deliveries") || strings.Contains(output, "read_file") {
+		t.Fatalf("demo: %d %q %q", code, output, errText)
+	}
+	if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+		t.Fatalf("sample left files: %v (%v)", entries, err)
+	}
+	if code, _, _ := runCLI(t, "demo", "extra"); code != 2 {
+		t.Fatalf("extra argument: exit %d, want 2", code)
+	}
+}
+
 func TestListTableIncludesSessionID(t *testing.T) {
 	setFixtureHomes(t)
 	code, stdout, _ := runCLI(t, "list")

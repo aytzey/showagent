@@ -183,14 +183,28 @@ func (r Row) FilterValue() string {
 }
 
 func Discover() []Row {
-	byProvider := make(map[Provider][]Row, len(registry))
-	for result := range DiscoverProviders() {
-		byProvider[result.Provider] = result.Rows
-	}
+	return DiscoverFiltered("", "", "")
+}
 
+// DiscoverFiltered limits discovery to the requested agent, then matches
+// workspace paths and first/last prompt previews by case-insensitive substring.
+func DiscoverFiltered(provider Provider, workspace, query string) []Row {
+	providers := registry
+	if provider != "" {
+		impl, ok := providerFor(provider)
+		if !ok {
+			return nil
+		}
+		providers = []ProviderImpl{impl}
+	}
+	workspace, query = strings.ToLower(workspace), strings.ToLower(query)
 	var rows []Row
-	for _, impl := range registry {
-		rows = append(rows, byProvider[impl.Name()]...)
+	for result := range discoverProviders(providers) {
+		for _, row := range result.Rows {
+			if row.matchesSummary(workspace, query) {
+				rows = append(rows, row)
+			}
+		}
 	}
 	sort.SliceStable(rows, func(i, j int) bool {
 		if !rows[i].LastAt.Equal(rows[j].LastAt) {
@@ -205,6 +219,19 @@ func Discover() []Row {
 		return rows[i].File < rows[j].File
 	})
 	return rows
+}
+
+// workspace and query are folded once per scan.
+func (r Row) matchesSummary(workspace, query string) bool {
+	if workspace == "" && query == "" {
+		return true
+	}
+	path := strings.ToLower(r.CWD)
+	if !strings.Contains(path, workspace) {
+		return false
+	}
+	return strings.Contains(path, query) || strings.Contains(strings.ToLower(r.FirstUser), query) ||
+		strings.Contains(strings.ToLower(r.LastUser), query)
 }
 
 func Resume(row Row, options ResumeOptions) error {

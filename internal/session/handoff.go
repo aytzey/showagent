@@ -367,14 +367,14 @@ func writeCodexConverted(source Row, turns []Turn) (Row, error) {
 	}, nil
 }
 
-func writeClaudeConverted(source Row, turns []Turn) (Row, error) {
+func writeClaudeConverted(claudeHome string, source Row, turns []Turn) (Row, error) {
 	sessionID, err := newUUID()
 	if err != nil {
 		return Row{}, err
 	}
 
 	now := time.Now().UTC()
-	path := claudeSessionPath(defaultClaudeHome(), source.CWD, sessionID)
+	path := claudeSessionPath(claudeHome, source.CWD, sessionID)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return Row{}, err
 	}

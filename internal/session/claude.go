@@ -130,7 +130,7 @@ func (claudeProvider) Transcript(row Row) ([]Turn, error) {
 }
 
 func (claudeProvider) WriteConverted(source Row, turns []Turn) (Row, error) {
-	return writeClaudeConverted(source, turns)
+	return writeClaudeConverted(defaultClaudeHome(), source, turns)
 }
 
 type claudeRecord struct {
