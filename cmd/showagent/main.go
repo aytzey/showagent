@@ -867,6 +867,7 @@ Flags:
   --allow-secrets                    (mcp) return transcript values verbatim instead of redacting
 
 Picker keys:
+  v switch Folders / Tree / Repos · in Tree: ← fold or parent, → expand or enter folder
   enter resume · c copy the resume command · y yolo · space collapse group · / search
   n branch from the message you choose · x hand off: choose the message, preview, confirm
   o hand-off target · t scope · C compound · d/del delete · p cycle preview (first/latest/both)

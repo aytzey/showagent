@@ -87,6 +87,9 @@ For public share links, files, stdin, and existing-session context import, see
 
 ## Keybindings
 
+Press `v` to cycle Folders → Tree → Repos. In Tree, `←` folds or moves up
+and `→` expands or moves in. [Workspace views and screenshots](discovery.md#workspace-views).
+
 | Key | Action in the session picker |
 |---|---|
 | `↑`, `k`, `↓`, `j`, `pgup`, `pgdn` | Move through the list |

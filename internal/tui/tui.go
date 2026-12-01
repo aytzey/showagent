@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"io"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -148,7 +149,10 @@ type renderState struct {
 }
 
 type item struct {
-	row session.Row
+	row      session.Row
+	depth    int
+	guide    string
+	location string
 }
 
 func (i item) FilterValue() string { return i.row.FilterValue() }
@@ -157,6 +161,10 @@ func (i item) FilterValue() string { return i.row.FilterValue() }
 // runs over flatItems, so headers never reach the filter.
 type headerItem struct {
 	path      string
+	guide     string
+	label     string
+	depth     int
+	repo      bool
 	count     int
 	collapsed bool
 }
@@ -177,7 +185,7 @@ func (d itemDelegate) Render(w io.Writer, m list.Model, index int, listItem list
 		_, _ = fmt.Fprint(w, renderGroupHeader(d.state.theme, m.Width(), it, index == m.Index()))
 	case item:
 		flat := m.FilterState() != list.Unfiltered
-		_, _ = fmt.Fprint(w, renderTableRow(d.state.theme, m.Width(), it.row, d.state.mode, index == m.Index(), flat))
+		_, _ = fmt.Fprint(w, renderTableRow(d.state.theme, m.Width(), it, d.state.mode, index == m.Index(), flat || it.location != ""))
 	}
 }
 
@@ -208,23 +216,43 @@ func matchAllWords(term string, targets []string) []list.Rank {
 // newest session: groups come out ordered newest-first, and rows stay
 // newest-first within each group.
 func groupedItems(rows []session.Row, collapsed map[string]bool) []list.Item {
+	return workspaceItems(rows, collapsed, nil)
+}
+
+func workspaceItems(rows []session.Row, collapsed map[string]bool, roots map[string]string) []list.Item {
 	order := make([]string, 0)
 	groups := make(map[string][]session.Row)
 	for _, row := range rows {
-		if _, seen := groups[row.CWD]; !seen {
-			order = append(order, row.CWD)
+		path := row.CWD
+		if root := roots[path]; root != "" {
+			path = root
 		}
-		groups[row.CWD] = append(groups[row.CWD], row)
+		if _, seen := groups[path]; !seen {
+			order = append(order, path)
+		}
+		groups[path] = append(groups[path], row)
 	}
 
 	items := make([]list.Item, 0, len(rows)+len(order))
 	for _, cwd := range order {
 		group := groups[cwd]
 		isCollapsed := collapsed[cwd]
-		items = append(items, headerItem{path: cwd, count: len(group), collapsed: isCollapsed})
+		isRepo := roots[group[0].CWD] != ""
+		items = append(items, headerItem{path: cwd, count: len(group), collapsed: isCollapsed, repo: isRepo})
 		if !isCollapsed {
 			for _, row := range group {
-				items = append(items, item{row: row})
+				it := item{row: row}
+				if roots != nil {
+					it.location = "—"
+					if isRepo {
+						relative, _ := filepath.Rel(cwd, row.CWD)
+						it.location = "./"
+						if relative != "." {
+							it.location += filepath.ToSlash(relative)
+						}
+					}
+				}
+				items = append(items, it)
 			}
 		}
 	}
@@ -325,7 +353,11 @@ type model struct {
 	render           *renderState
 	allRows          []session.Row
 	providers        map[session.Provider]bool
-	collapsedGroups  map[string]bool
+	layout           workspaceLayout
+	folded           [layoutCount]map[string]bool
+	repoRoots        map[string]string
+	repoScanning     bool
+	repoGeneration   int
 	mode             previewMode
 	dangerous        bool
 	handoff          session.HandoffOptions
@@ -398,20 +430,21 @@ func buildModel(rows []session.Row, loading bool) model {
 	h.Styles = render.theme.help
 
 	return model{
-		list:            l,
-		spinner:         sp,
-		help:            h,
-		keys:            defaultKeys(),
-		render:          render,
-		allRows:         rows,
-		providers:       providers,
-		collapsedGroups: collapsedGroups,
-		mode:            firstMessage,
-		loading:         loading,
-		discovering:     loading,
-		followNewest:    loading,
-		discovery:       &discoveryController{},
-		isDark:          true,
+		list:         l,
+		spinner:      sp,
+		help:         h,
+		keys:         defaultKeys(),
+		render:       render,
+		allRows:      rows,
+		providers:    providers,
+		folded:       [layoutCount]map[string]bool{collapsedGroups, {}, {}},
+		repoRoots:    make(map[string]string),
+		mode:         firstMessage,
+		loading:      loading,
+		discovering:  loading,
+		followNewest: loading,
+		discovery:    &discoveryController{},
+		isDark:       true,
 	}
 }
 
@@ -468,7 +501,30 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.providers = mergeProviderFilter(m.providers, m.allRows)
 		m.loading = len(m.allRows) == 0
 		m.refreshSessionList()
-		return m, nextProviderCmd(msg.more)
+		cmd := tea.Batch(nextProviderCmd(msg.more), m.scanRepos())
+		return m, cmd
+	case repoRootsMsg:
+		if msg.generation != m.repoGeneration {
+			return m, nil
+		}
+		m.repoScanning = false
+		previous := m.list.SelectedItem()
+		selected, hadSession := previous.(item)
+		for cwd, root := range msg.roots {
+			m.repoRoots[cwd] = root
+		}
+		if m.layout == repoLayout {
+			if hadSession {
+				m.revealWorkspace(selected.row.CWD)
+			}
+			m.refreshSessionList()
+			// A provisional folder header may now belong to a Git root.
+			if h, ok := previous.(headerItem); ok && m.repoRoots[h.path] != "" {
+				selectHeaderItem(&m.list, m.repoRoots[h.path])
+			}
+		}
+		cmd := m.scanRepos()
+		return m, cmd
 	case sessionsLoadedMsg:
 		m.copyFallback = ""
 		wasRescan := m.rescanning
@@ -601,6 +657,9 @@ func (m model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.list, cmd = m.list.Update(msg)
 		// A cancelled or empty search returns to the grouped view.
 		if m.list.FilterState() == list.Unfiltered {
+			if hadSession {
+				m.revealWorkspace(selected.row.CWD)
+			}
 			cmd = tea.Batch(cmd, m.rebuildList())
 			if hadSession {
 				selectRowItem(&m.list, selected.row)
@@ -618,6 +677,9 @@ func (m model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			selected, hadSession := m.list.SelectedItem().(item)
 			var cmd tea.Cmd
 			m.list, cmd = m.list.Update(msg)
+			if hadSession {
+				m.revealWorkspace(selected.row.CWD)
+			}
 			rebuild := m.rebuildList()
 			// Stay on the session picked from the results instead of jumping
 			// to the top group header.
@@ -661,8 +723,13 @@ func (m model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.busy != "" {
 		return m, m.list.NewStatusMessage(m.busy + " in progress…")
 	}
+	if m.layout == treeLayout && m.list.FilterState() == list.Unfiltered && (msg.String() == "left" || msg.String() == "right") {
+		return m.treeArrow(msg.String() == "right")
+	}
 
 	switch {
+	case key.Matches(msg, m.keys.Layout):
+		return m.cycleLayout()
 	case key.Matches(msg, m.keys.Import):
 		return m.openImport()
 	case key.Matches(msg, m.keys.Resume):
@@ -717,6 +784,9 @@ func (m model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		m.pendingConvert = nil
 		m.rescanning = true
+		m.repoGeneration++
+		m.repoScanning = false
+		m.repoRoots = make(map[string]string)
 		m.discovering = true
 		m.busy = "rescan"
 		m.rescanRow = nil
@@ -757,10 +827,9 @@ func (m model) applyMutation(msg sessionMutationMsg) (tea.Model, tea.Cmd) {
 	}
 
 	m.providers[msg.row.Provider] = true
-	delete(m.collapsedGroups, msg.row.CWD)
+	m.revealWorkspace(msg.row.CWD)
 	m.allRows = upsertAndSortRows(m.allRows, msg.row)
 	m.list.ResetFilter()
-	m.pruneCollapsedGroups()
 	cmd := m.list.SetItems(m.currentItems())
 	selectRowItem(&m.list, msg.row)
 
@@ -772,7 +841,8 @@ func (m model) applyMutation(msg sessionMutationMsg) (tea.Model, tea.Cmd) {
 		// The detail pane still shows the resume command.
 		status = "converted to " + string(msg.row.Provider) + " · " + session.StarHint
 	}
-	return m, tea.Batch(cmd, m.list.NewStatusMessage(status))
+	cmd = tea.Batch(cmd, m.scanRepos(), m.list.NewStatusMessage(status))
+	return m, cmd
 }
 
 // applyDelete removes a deleted session from the list and keeps the cursor
@@ -791,7 +861,6 @@ func (m model) applyDelete(msg sessionDeleteMsg) (tea.Model, tea.Cmd) {
 	if enabledProviderCount(m.providers) == 0 {
 		m.providers = defaultProviderFilter(m.allRows)
 	}
-	m.pruneCollapsedGroups()
 	index := rowItemIndex(m.list.VisibleItems(), msg.row, m.list.Index())
 	cmd := m.list.SetItems(m.currentItems())
 	selectNearestSession(&m.list, index)
@@ -889,7 +958,14 @@ func (m *model) currentItems() []list.Item {
 	if m.list.SettingFilter() || m.list.IsFiltered() {
 		return flatItems(rows)
 	}
-	return groupedItems(rows, m.collapsedGroups)
+	switch m.layout {
+	case treeLayout:
+		return treeItems(rows, m.folded[treeLayout])
+	case repoLayout:
+		return workspaceItems(rows, m.folded[repoLayout], m.repoRoots)
+	default:
+		return groupedItems(rows, m.folded[folderLayout])
+	}
 }
 
 func (m *model) rebuildList() tea.Cmd {
@@ -901,7 +977,6 @@ func (m *model) refreshSessionList() {
 	if m.followNewest {
 		selected = nil
 	}
-	m.pruneCollapsedGroups()
 	if cmd := m.list.SetItems(m.currentItems()); cmd != nil {
 		m.list, _ = m.list.Update(cmd())
 	}
@@ -922,24 +997,17 @@ func (m *model) rebuildListForSearch() tea.Cmd {
 	return m.list.SetItems(flatItems(filterRows(m.allRows, m.providers)))
 }
 
-func (m *model) pruneCollapsedGroups() {
-	visible := map[string]bool{}
-	for _, row := range filterRows(m.allRows, m.providers) {
-		visible[row.CWD] = true
-	}
-	for path := range m.collapsedGroups {
-		if !visible[path] {
-			delete(m.collapsedGroups, path)
-		}
-	}
-}
-
 func (m model) toggleGroup(path string) (tea.Model, tea.Cmd) {
-	m.collapsedGroups[path] = !m.collapsedGroups[path]
+	folded := m.folded[m.layout]
+	if folded[path] {
+		delete(folded, path)
+	} else {
+		folded[path] = true
+	}
 	cmd := m.rebuildList()
 	selectHeaderItem(&m.list, path)
 	state := "expanded"
-	if m.collapsedGroups[path] {
+	if folded[path] {
 		state = "collapsed"
 	}
 	return m, tea.Batch(cmd, m.list.NewStatusMessage("workspace "+state+": "+collapseHome(path)))
@@ -955,7 +1023,6 @@ func (m *model) toggleProvider(provider session.Provider) tea.Cmd {
 	}
 
 	m.providers[provider] = !m.providers[provider]
-	m.pruneCollapsedGroups()
 	cmd := m.list.SetItems(m.currentItems())
 	selectFirstSession(&m.list)
 	return tea.Batch(cmd, m.list.NewStatusMessage("providers: "+providerLabel(m.providers)))
@@ -1121,10 +1188,14 @@ func (m model) browseView() string {
 	// The list's first row holds the search input and status messages; draw
 	// it above the column header so the header sits directly over the rows.
 	searchRow, rows, _ := strings.Cut(m.list.View(), "\n")
+	flat := m.list.FilterState() != list.Unfiltered
+	if !flat && strings.TrimSpace(ansi.Strip(searchRow)) == "" {
+		searchRow = m.layoutBar()
+	}
 	parts := []string{
 		m.headerView(),
 		searchRow,
-		columnHeader(m.render.theme, m.width, m.mode, m.list.FilterState() != list.Unfiltered),
+		columnHeader(m.render.theme, m.width, m.mode, flat, m.layout),
 		rows,
 		m.detailView(),
 	}
@@ -1348,7 +1419,13 @@ func (m model) detailView() string {
 			if header.collapsed {
 				state = "collapsed"
 			}
-			return box("Workspace", []string{
+			title := "Workspace"
+			if header.repo {
+				title = "Git repository"
+			} else if m.layout == treeLayout {
+				title = "Folder tree"
+			}
+			return box(title, []string{
 				th.label.Render(padLabel("path")) + truncateMiddle(collapseHome(session.SafeDisplayText(header.path)), valueW),
 				th.label.Render(padLabel("sessions")) + fmt.Sprintf("%d", header.count),
 				th.label.Render(padLabel("state")) + state,
@@ -1387,6 +1464,10 @@ func (m model) detailView() string {
 	if !session.ProviderCommandAvailable(row.Provider) {
 		lines = append(lines, th.deleteBanner.Render(fmt.Sprintf("%s CLI not found in PATH · install it, or hand the session off", row.Provider)))
 	}
+	workspaceLine := th.label.Render(padLabel("workspace")) + truncateMiddle(collapseHome(session.SafeDisplayText(row.CWD)), valueW)
+	if m.layout != folderLayout {
+		lines = append(lines, workspaceLine)
+	}
 	lines = append(lines,
 		th.label.Render(padLabel("first"))+truncateCells(emptyFallback(session.SafeDisplayText(row.FirstUser)), valueW),
 		th.label.Render(padLabel("latest"))+truncateCells(emptyFallback(session.SafeDisplayText(bestLast(row))), valueW),
@@ -1395,8 +1476,10 @@ func (m model) detailView() string {
 		lines = append(lines, th.label.Render(padLabel("mode"))+th.yoloChip.Render("YOLO")+" "+yoloEffect(row.Provider))
 	}
 	recipe := session.RecipeFor(row, session.ResumeOptions{Dangerous: m.dangerous})
+	if m.layout == folderLayout {
+		lines = append(lines, workspaceLine)
+	}
 	lines = append(lines,
-		th.label.Render(padLabel("workspace"))+truncateMiddle(collapseHome(session.SafeDisplayText(row.CWD)), valueW),
 		th.label.Render(padLabel("updated"))+localTime(row.LastAt)+th.muted.Render(" ("+relativeTime(row.LastAt)+")"),
 		th.label.Render(padLabel("session"))+m.providerWord(row.Provider)+" "+session.SafeDisplayText(row.ID),
 		th.label.Render(padLabel("command"))+truncateCells(session.SafeDisplayText(recipe.CommandString), valueW),

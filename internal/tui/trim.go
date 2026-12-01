@@ -86,7 +86,7 @@ func (m model) finishTrim(msg trimAppliedMsg) (tea.Model, tea.Cmd) {
 		m.allRows = removeRow(m.allRows, msg.source)
 	}
 	m.allRows = upsertAndSortRows(m.allRows, msg.row)
-	delete(m.collapsedGroups, msg.row.CWD)
+	m.revealWorkspace(msg.row.CWD)
 	m.refreshSessionList()
 	if m.list.IsFiltered() && rowItemIndex(m.list.VisibleItems(), msg.row, -1) < 0 {
 		m.list.ResetFilter()

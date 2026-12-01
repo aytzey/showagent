@@ -189,10 +189,10 @@ func TestRenderTableRowFitsWidth(t *testing.T) {
 		FirstUser: strings.Repeat("preview ", 30),
 	}
 
-	if got := lipgloss.Width(renderTableRow(th, width, row, firstMessage, false, true)); got != width {
+	if got := lipgloss.Width(renderTableRow(th, width, item{row: row}, firstMessage, false, true)); got != width {
 		t.Fatalf("renderTableRow width = %d, want %d", got, width)
 	}
-	if got := lipgloss.Width(renderTableRow(th, width, row, firstMessage, true, true)); got != width {
+	if got := lipgloss.Width(renderTableRow(th, width, item{row: row}, firstMessage, true, true)); got != width {
 		t.Fatalf("selected renderTableRow width = %d, want %d", got, width)
 	}
 }

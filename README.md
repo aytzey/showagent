@@ -68,6 +68,11 @@ These hand-off examples use showagent v0.16.0 or newer. Have a saved session,
 its workspace, and a signed-in target CLI on `PATH`. Run `showagent` to see
 local sessions grouped by workspace.
 
+Press `v` to switch between **Folders**, **Tree**, and **Repos**. Tree
+shows sessions inside their directory hierarchy. Repos puts a project's
+sessions under its Git root and marks each subfolder with its relative path,
+such as `↳ apps/api`. [See the three workspace views](docs/discovery.md#workspace-views).
+
 1. Press `/` to search by workspace or words in the first or latest prompt.
    Press `enter` to finish searching, then select the session.
 2. Press `o` to choose the target agent, then `x` to choose where it picks up.

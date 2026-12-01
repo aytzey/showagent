@@ -3,6 +3,35 @@
 showagent reads each agent's own session store. This page describes how the
 picker fills, what is cached, and how to reset it.
 
+## Workspace views
+
+Press `v` to cycle views. The picker opens in **Folders** each time.
+
+| View | When to use it | What you see |
+|---|---|---|
+| Folders | Return to the directory where you were working | One group per recorded workspace, most recently active first. |
+| Tree | Follow the structure of a project | A folder's own sessions, then its child folders. Counts include descendants. The shared leading path appears once. |
+| Repos | Catch up on work spread across a repository | One group per Git checkout, ordered by recent activity. `./` marks the root and `↳ apps/api` identifies a session started in a subfolder. |
+
+![Tree view showing checkout sessions under shop, apps, api and payments](workspace-tree.png)
+
+In Tree, press `←` on a session to select its folder. On an open folder,
+`←` folds it. On a folded folder, `←` selects its parent. Press `→` to
+expand a folder or move to its first entry. In every view, `space` or
+`enter` toggles a selected group. On a session, `enter` resumes it.
+
+![Repository view showing the shop root and relative paths, with the nested postage repository in its own group](workspace-repos.png)
+
+Repos uses the nearest local Git checkout. Nested repositories, submodules,
+and linked worktrees have their own headers. Workspaces outside a detected
+checkout keep their folder header. Press `r` after moving or creating a
+repository to refresh the grouping.
+
+Search with `/` across workspaces, including folded branches. Clear the
+search with `esc` to reveal the selected result in the current view.
+Changing views keeps the selected session. Each view remembers its folds
+until you close the picker.
+
 ## The picker fills as scans finish
 
 The picker shows sessions as each agent's scan finishes. A first scan of a
