@@ -221,42 +221,46 @@ func (p opencodeProvider) DiscoverContext(ctx context.Context) []Row {
 
 	rows := make([]Row, 0, len(entries))
 	for _, entry := range entries {
-		// The original is listed as a claude row; keep only copies that outlived it.
-		if entry.ID == "" || fileExists(entry.ImportSource) {
-			continue
+		if row, ok := p.sessionRow(entry); ok {
+			rows = append(rows, row)
 		}
-		lastAt := entry.Updated
-		if lastAt == 0 {
-			lastAt = entry.Created
-		}
-		if lastAt == 0 {
-			continue
-		}
-
-		firstUser := opencodeUserText(entry.FirstUser)
-		lastUser := opencodeUserText(entry.LastUser)
-		if firstUser == "" {
-			// The title is opencode's own summary of the opening prompt, so it
-			// is the next best preview when no plain user text part exists.
-			firstUser = cleanPreviewText(entry.Title)
-		}
-
-		cwd := strings.TrimSpace(entry.Directory)
-		if cwd == "" {
-			cwd = "(unknown cwd)"
-		}
-
-		rows = append(rows, Row{
-			Provider:  p.Name(),
-			ID:        entry.ID,
-			LastAt:    time.UnixMilli(lastAt),
-			CWD:       cwd,
-			LaunchCWD: cwd,
-			FirstUser: firstUser,
-			LastUser:  lastUser,
-		})
 	}
 	return rows
+}
+
+func (p opencodeProvider) sessionRow(entry opencodeSessionEntry) (Row, bool) {
+	// The original is listed as a claude row; keep only copies that outlived it.
+	if entry.ID == "" || fileExists(entry.ImportSource) {
+		return Row{}, false
+	}
+	lastAt := entry.Updated
+	if lastAt == 0 {
+		lastAt = entry.Created
+	}
+	if lastAt == 0 {
+		return Row{}, false
+	}
+
+	firstUser := opencodeUserText(entry.FirstUser)
+	if firstUser == "" {
+		// The title is the next best preview when no plain user text part exists.
+		firstUser = cleanPreviewText(entry.Title)
+	}
+
+	cwd := strings.TrimSpace(entry.Directory)
+	if cwd == "" {
+		cwd = "(unknown cwd)"
+	}
+
+	return Row{
+		Provider:  p.Name(),
+		ID:        entry.ID,
+		LastAt:    time.UnixMilli(lastAt),
+		CWD:       cwd,
+		LaunchCWD: cwd,
+		FirstUser: firstUser,
+		LastUser:  opencodeUserText(entry.LastUser),
+	}, true
 }
 
 type opencodeDiscoveryCache struct {

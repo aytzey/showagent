@@ -46,6 +46,9 @@ api)
       fi ;;
     *) exit 10 ;;
     esac ;;
+  /api/session/ses_one)
+    printf '%s\n' '{"id":"ses_one","title":"First project","location":{"directory":"/work/one"},"time":{"created":1,"updated":2}}'
+    ;;
   *) exit 11 ;;
   esac ;;
 session)
@@ -93,6 +96,20 @@ func TestOpenCode2DiscoveryAllProjectsAndPagination(t *testing.T) {
 	}
 	if !strings.Contains(string(log), "cursor=page+two%2F%2B%3D") || strings.Contains(string(log), "db --format") {
 		t.Fatalf("wrong v2 pagination/CLI selection: %s", log)
+	}
+}
+
+func TestLookupExactQueriesOpenCode2ByID(t *testing.T) {
+	setEmptyHomes(t, t.TempDir())
+	home := opencodeFixtureHome(t)
+	withFakeOpenCode2(t, home)
+	row, ok := LookupExact("ses_one")
+	if !ok || row.CWD != "/work/one" || row.FirstUser != "first password [redacted]" {
+		t.Fatalf("lookup = %+v, %v", row, ok)
+	}
+	log, err := os.ReadFile(filepath.Join(home, "calls.log"))
+	if err != nil || strings.Contains(string(log), "/api/session?") {
+		t.Fatalf("lookup paged the session list: %s, %v", log, err)
 	}
 }
 
