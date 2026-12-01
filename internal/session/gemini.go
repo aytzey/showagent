@@ -124,6 +124,10 @@ type geminiConversation struct {
 }
 
 func discoverGemini(geminiHome string) []Row {
+	return discoverGeminiMatching(geminiHome, "")
+}
+
+func discoverGeminiMatching(geminiHome, id string) []Row {
 	tmpRoot := filepath.Join(geminiHome, "tmp")
 	entries, err := os.ReadDir(tmpRoot)
 	if err != nil {
@@ -156,7 +160,11 @@ func discoverGemini(geminiHome string) []Row {
 			if ext := filepath.Ext(chat.Name()); ext != ".json" && ext != ".jsonl" {
 				continue
 			}
-			if row, ok := parseGemini(filepath.Join(chatsDir, chat.Name()), cwd); ok {
+			stem := strings.TrimSuffix(chat.Name(), filepath.Ext(chat.Name()))
+			if id != "" && !strings.HasSuffix(stem, "-"+id[:8]) {
+				continue
+			}
+			if row, ok := parseGemini(filepath.Join(chatsDir, chat.Name()), cwd); ok && (id == "" || row.ID == id) {
 				rows = append(rows, row)
 			}
 		}
