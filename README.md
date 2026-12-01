@@ -23,9 +23,8 @@ checks](docs/compatibility.md) for tests with installed agents.
 
 **Try it with an empty history.** Run `showagent demo` to move a sample checkout
 bug from Codex into a temporary Claude Code session and read back the three
-messages. It works offline without either agent installed. In a source
-checkout, run `go run ./cmd/showagent demo`. The v0.17.0 release predates
-this command and the list filters below.
+messages. It works offline without either agent installed. The demo, workspace
+views, and list filters require showagent v0.18.0 or newer.
 
 ## Install
 
