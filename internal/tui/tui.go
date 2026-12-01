@@ -161,6 +161,7 @@ func (i item) FilterValue() string { return i.row.FilterValue() }
 // runs over flatItems, so headers never reach the filter.
 type headerItem struct {
 	path      string
+	folder    folderHeading
 	guide     string
 	label     string
 	depth     int
@@ -233,12 +234,16 @@ func workspaceItems(rows []session.Row, collapsed map[string]bool, roots map[str
 		groups[path] = append(groups[path], row)
 	}
 
+	var folders map[string]folderHeading
+	if roots == nil {
+		folders = folderHeadings(order)
+	}
 	items := make([]list.Item, 0, len(rows)+len(order))
 	for _, cwd := range order {
 		group := groups[cwd]
 		isCollapsed := collapsed[cwd]
 		isRepo := roots[group[0].CWD] != ""
-		items = append(items, headerItem{path: cwd, count: len(group), collapsed: isCollapsed, repo: isRepo})
+		items = append(items, headerItem{path: cwd, folder: folders[cwd], count: len(group), collapsed: isCollapsed, repo: isRepo})
 		if !isCollapsed {
 			for _, row := range group {
 				it := item{row: row}
@@ -1425,11 +1430,23 @@ func (m model) detailView() string {
 			} else if m.layout == treeLayout {
 				title = "Folder tree"
 			}
-			return box(title, []string{
-				th.label.Render(padLabel("path")) + truncateMiddle(collapseHome(session.SafeDisplayText(header.path)), valueW),
-				th.label.Render(padLabel("sessions")) + fmt.Sprintf("%d", header.count),
-				th.label.Render(padLabel("state")) + state,
-			})
+			path := collapseHome(session.SafeDisplayText(header.path))
+			var pathText string
+			if m.layout == folderLayout {
+				wrapped := strings.Split(ansi.Wrap(path, valueW, "/\\"), "\n")
+				if len(wrapped) > count {
+					wrapped = wrapped[:count]
+					wrapped[count-1] = "…" + rightCells(path, valueW-1)
+				}
+				pathText = strings.Join(wrapped, "\n"+padLabel(""))
+			} else {
+				pathText = truncateMiddle(path, valueW)
+			}
+			lines := strings.Split(th.label.Render(padLabel("path"))+pathText, "\n")
+			return box(title, append(lines,
+				th.label.Render(padLabel("sessions"))+fmt.Sprintf("%d", header.count),
+				th.label.Render(padLabel("state"))+state,
+			))
 		}
 		msg := "No session selected."
 		if m.list.IsFiltered() {

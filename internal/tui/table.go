@@ -125,6 +125,22 @@ func renderGroupHeader(th *theme, width int, h headerItem, selected bool) string
 	if h.collapsed {
 		icon = "▸"
 	}
+	if h.folder.name != "" {
+		available := max(1, width-2-lipgloss.Width(count))
+		nameWidth := available
+		if h.folder.parent != "" && available >= 14 {
+			nameWidth -= min(available*2/5, 2+lipgloss.Width(h.folder.parent))
+		}
+		name := icon + " " + truncateMiddle(h.folder.name, nameWidth)
+		meta := count
+		if room := width - lipgloss.Width(name+meta) - 2; room >= 4 && h.folder.parent != "" {
+			meta += "  " + ansi.Truncate(h.folder.parent, room, "…")
+		}
+		if selected {
+			return th.selected.Width(width).Render(truncateCells(name+meta, width))
+		}
+		return padCells(truncateCells(th.groupHeader.Render(name)+th.muted.Render(meta), width), width)
+	}
 	label := collapseHome(session.SafeDisplayText(h.path))
 	if h.label != "" {
 		label = session.SafeDisplayText(h.label)
@@ -377,19 +393,17 @@ func truncateMiddle(value string, width int) string {
 	// sibling workspaces apart.
 	right := min(2*width/3, lipgloss.Width(clean))
 	suffix := rightCells(clean, right)
-	prefixWidth := width - lipgloss.Width(suffix) - 3
-	return truncateCells(clean, prefixWidth) + "..." + suffix
+	prefixWidth := width - lipgloss.Width(suffix) - 1
+	return ansi.Truncate(clean, prefixWidth, "") + "…" + suffix
 }
 
 func rightCells(value string, width int) string {
-	runes := []rune(value)
-	for i := 0; i <= len(runes); i++ {
-		candidate := string(runes[i:])
-		if lipgloss.Width(candidate) <= width {
-			return candidate
-		}
+	for cells := lipgloss.Width(value); cells > width && value != ""; {
+		cluster, n := ansi.FirstGraphemeCluster(value, ansi.GraphemeWidth)
+		value = value[len(cluster):]
+		cells -= n
 	}
-	return ""
+	return value
 }
 
 func clamp(value, low, high int) int {

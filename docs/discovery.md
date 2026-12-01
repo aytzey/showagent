@@ -9,9 +9,13 @@ Press `v` to cycle views. The picker opens in **Folders** each time.
 
 | View | When to use it | What you see |
 |---|---|---|
-| Folders | Return to the directory where you were working | One group per recorded workspace, most recently active first. |
+| Folders | Return to the directory where you were working | The folder name comes first. Beside it, a short parent path distinguishes folders with the same name. The most recently active folder appears first. |
 | Tree | Follow the structure of a project | A folder's own sessions, then its child folders. Counts include descendants. The shared leading path appears once. |
 | Repos | Catch up on work spread across a repository | One group per Git checkout, ordered by recent activity. `./` marks the root and `↳ apps/api` identifies a session started in a subfolder. |
+
+![Folders view showing two api folders distinguished by shop/services and studio/services](workspace-folders.png)
+
+Select a folder header to see its path in the detail panel.
 
 ![Tree view showing checkout sessions under shop, apps, api and payments](workspace-tree.png)
 

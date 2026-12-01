@@ -22,6 +22,52 @@ const (
 
 var layoutNames = [...]string{"Folders", "Tree", "Repos"}
 
+type folderHeading struct {
+	name   string
+	parent string
+}
+
+// Use the nearest parent unless several folders share that ending.
+func folderHeadings(paths []string) map[string]folderHeading {
+	headings := make(map[string]folderHeading, len(paths))
+	endings := make(map[string]int)
+	for _, cwd := range paths {
+		path := session.SafeDisplayText(cwd)
+		if path == "" {
+			path = "(unknown workspace)"
+		} else {
+			path = filepath.ToSlash(collapseHome(filepath.Clean(path)))
+		}
+		headings[cwd] = folderHeading{name: path}
+		for tail := path; tail != ""; {
+			endings[tail]++
+			_, tail, _ = strings.Cut(tail, "/")
+		}
+	}
+	for cwd, heading := range headings {
+		path := heading.name
+		leaf := strings.LastIndexByte(path, '/')
+		if leaf < 0 || leaf == len(path)-1 {
+			continue
+		}
+		start := leaf
+		for start > 0 {
+			slash := strings.LastIndexByte(path[:start], '/')
+			if slash < 0 || endings[path[slash+1:]] == 1 {
+				start = slash + 1
+				break
+			}
+			start = slash
+		}
+		parent := path[start:leaf]
+		if leaf == 0 {
+			parent = "/"
+		}
+		headings[cwd] = folderHeading{name: path[leaf+1:], parent: parent}
+	}
+	return headings
+}
+
 // Paths with no local filesystem meaning (including unknown workspaces)
 // are standalone groups. Never resolve a relative historical cwd against ours.
 func parentFolder(path string) string {

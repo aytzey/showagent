@@ -22,6 +22,80 @@ func layoutKey(t *testing.T, m model, code rune) model {
 	return asModel(t, next)
 }
 
+func TestFoldersUseShortDistinctHeadings(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	root := filepath.VolumeName(home) + string(filepath.Separator)
+	base := filepath.Join(home, "very-long-shared-prefix", "projects")
+	rows := []session.Row{
+		{ID: "1", CWD: filepath.Join(base, "shop", "services", "api")},
+		{ID: "2", CWD: filepath.Join(base, "studio", "services", "api")},
+		{ID: "3", CWD: filepath.Join(base, "shop", "jobs")},
+		{ID: "4", CWD: home}, {ID: "5", CWD: root}, {ID: "6"},
+	}
+	want := []string{"api (1)  shop/services", "api (1)  studio/services", "jobs (1)  shop", "~ (1)", filepath.ToSlash(root) + " (1)", "(unknown workspace) (1)"}
+	items := groupedItems(rows, map[string]bool{rows[0].CWD: true})
+	var index int
+	for _, entry := range items {
+		h, ok := entry.(headerItem)
+		if !ok {
+			continue
+		}
+		for _, width := range []int{32, 80} {
+			for _, selected := range []bool{false, true} {
+				got := strings.TrimRight(ansi.Strip(renderGroupHeader(monoTheme(), width, h, selected)), " ")
+				glyph := "▾ "
+				if index == 0 {
+					glyph = "▸ "
+				}
+				if got != glyph+want[index] || h.path != rows[index].CWD {
+					t.Fatalf("group %d: %q (%s)", index, got, h.path)
+				}
+			}
+		}
+		index++
+	}
+	if index != len(rows) {
+		t.Fatalf("got %d groups for %d paths", index, len(rows))
+	}
+}
+
+func TestFolderDetailsWrapTheRecordedPath(t *testing.T) {
+	base := t.TempDir()
+	t.Setenv("HOME", base)
+	t.Setenv("USERPROFILE", base)
+	path := filepath.Join(base, "Documents", "client-projects", "platform", "backends", "shop", "services", "api")
+	m := sizedModel([]session.Row{{ID: "one", Provider: session.ProviderCodex, CWD: path}})
+	m.width, m.height = 48, 32
+	m.resizeList()
+	selectHeaderItem(&m.list, path)
+	view := ansi.Strip(m.detailView())
+	var seen string
+	for _, line := range strings.Split(view, "\n") {
+		value := strings.TrimSpace(strings.Trim(strings.TrimSpace(line), "│"))
+		value = strings.TrimSpace(strings.TrimPrefix(value, "path"))
+		if strings.HasPrefix(value, "sessions") {
+			break
+		}
+		if !strings.Contains(value, "─") {
+			seen += value
+		}
+	}
+	if seen != collapseHome(path) {
+		t.Fatalf("wrapped path = %q\n%s", seen, view)
+	}
+}
+
+func TestNarrowFolderHeadingKeepsLongNameSuffix(t *testing.T) {
+	path := filepath.Join("projects", "payments", "取引-"+strings.Repeat("backend-", 5)+"worker")
+	header := groupedItems([]session.Row{{CWD: path}}, nil)[0].(headerItem)
+	got := ansi.Strip(renderGroupHeader(monoTheme(), 32, header, false))
+	if lipgloss.Width(got) != 32 || !strings.Contains(got, "…") || !strings.Contains(got, "worker (1)  payments") {
+		t.Fatal(got)
+	}
+}
+
 func TestFolderTreeIncludesParentsAndDirectSessions(t *testing.T) {
 	base := t.TempDir()
 	paths := []string{"shop/apps/web", "shop", "shop/apps/api", "shop-old"}

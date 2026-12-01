@@ -116,6 +116,9 @@ func TestTruncateMiddleKeepsBasename(t *testing.T) {
 	value := "/home/user/projects/some-extremely-long-workspace-name/repo"
 	width := 24
 	got := truncateMiddle(value, width)
+	if strings.Count(got, "…") != 1 || strings.Contains(got, "...") {
+		t.Fatalf("expected a single omission mark: %q", got)
+	}
 	if !strings.HasSuffix(got, "/repo") {
 		t.Fatalf("truncateMiddle = %q, basename lost", got)
 	}
