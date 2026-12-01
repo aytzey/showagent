@@ -17,7 +17,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -184,37 +183,13 @@ func listSessions(_ context.Context, _ *mcp.CallToolRequest, args listSessionsAr
 	}
 
 	result := listSessionsResult{Sessions: []sessionSummary{}}
-	for _, row := range session.Discover() {
-		if !matchesFilters(row, provider, args.Workspace, args.Query) {
-			continue
-		}
+	for _, row := range session.DiscoverFiltered(provider, args.Workspace, args.Query) {
 		result.Total++
 		if len(result.Sessions) < limit {
 			result.Sessions = append(result.Sessions, summarize(row))
 		}
 	}
 	return nil, result, nil
-}
-
-// matchesFilters reports whether row passes the list_sessions filters:
-// provider is an exact match, workspace a substring of the workspace path,
-// and query a substring of the workspace or the first/last user message.
-func matchesFilters(row session.Row, provider session.Provider, workspace, query string) bool {
-	if provider != "" && row.Provider != provider {
-		return false
-	}
-	if workspace != "" && !containsFold(row.CWD, workspace) {
-		return false
-	}
-	if query != "" && !containsFold(row.CWD, query) &&
-		!containsFold(row.FirstUser, query) && !containsFold(row.LastUser, query) {
-		return false
-	}
-	return true
-}
-
-func containsFold(haystack, needle string) bool {
-	return strings.Contains(strings.ToLower(haystack), strings.ToLower(needle))
 }
 
 func summarize(row session.Row) sessionSummary {

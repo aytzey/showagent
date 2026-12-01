@@ -32,6 +32,7 @@ type keyMap struct {
 	Delete    key.Binding
 	Trim      key.Binding
 	Preview   key.Binding
+	Layout    key.Binding
 	Scope     key.Binding
 	Yolo      key.Binding
 	Providers key.Binding
@@ -57,6 +58,7 @@ func defaultKeys() keyMap {
 		Delete:   key.NewBinding(key.WithKeys("d", "delete", "backspace"), key.WithHelp("d/del", "delete")),
 		Trim:     key.NewBinding(key.WithKeys("D"), key.WithHelp("D", "trim session")),
 		Preview:  key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "preview")),
+		Layout:   key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "change view")),
 		Scope:    key.NewBinding(key.WithKeys("t"), key.WithHelp("t", "scope")),
 		Yolo:     key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "yolo")),
 		Providers: key.NewBinding(
@@ -89,7 +91,7 @@ func (k keyMap) ShortHelp() []key.Binding {
 // FullHelp is the multi-column layout shown when the user presses "?".
 func (k keyMap) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
-		{k.Up, k.Down, k.Page, k.Search, k.Import, k.Trim},
+		{k.Up, k.Down, k.Page, k.Search, k.Import, k.Trim, k.Layout},
 		{k.Resume, k.Collapse, k.Compound, k.Convert, k.Branch},
 		{k.Delete, k.Preview, k.Target, k.Scope, k.Yolo},
 		{k.Copy, k.Providers, k.Rescan, k.Help, k.Quit},

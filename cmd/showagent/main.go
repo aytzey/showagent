@@ -23,7 +23,7 @@ import (
 var version = "dev"
 
 const (
-	usageLine              = "usage: showagent [list [--json] | messages <id|latest> [--all] [--json] | transcript <id|latest> [--max-turns N] [--json|--markdown] | resume <id|latest> [--yolo] | branch <id|latest> [--through-user N|--before-user N] [--scope all|last:N] [--dry-run|--open] [--yolo] | convert <id|latest> --to <provider> [--through-user N|--before-user N] [--scope all|last:N] [--dry-run|--open] [--yolo] | import (--url URL|--file PATH|--stdin) (--to PROVIDER --cwd DIR|--into PROVIDER:ID) [--dry-run] | info <id|latest> [--yolo] | mcp [--read-only] [--allow-secrets] | update | setup]"
+	usageLine              = "usage: showagent [demo | list [--provider AGENT] [--workspace PATH] [--query TEXT] [--json] | messages <id|latest> [--all] [--json] | transcript <id|latest> [--max-turns N] [--json|--markdown] | resume <id|latest> [--yolo] | branch <id|latest> [--through-user N|--before-user N] [--scope all|last:N] [--dry-run|--open] [--yolo] | convert <id|latest> --to <provider> [--through-user N|--before-user N] [--scope all|last:N] [--dry-run|--open] [--yolo] | import (--url URL|--file PATH|--stdin) (--to PROVIDER --cwd DIR|--into PROVIDER:ID) [--dry-run] | info <id|latest> [--yolo] | mcp [--read-only] [--allow-secrets] | update | setup]"
 	defaultTranscriptTurns = 50
 	maxTranscriptTurns     = 500
 )
@@ -56,6 +56,11 @@ func runWithInput(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 		return 0
 	case "list":
 		return runList(args[1:], stdout, stderr)
+	case "demo":
+		if len(args) != 1 {
+			return usageError(stderr, "demo takes no arguments")
+		}
+		return runDemo(stdout, stderr)
 	case "transcript":
 		return runTranscript(args[1:], stdout, stderr)
 	case "messages":
@@ -293,7 +298,7 @@ func runDefault(stdout, stderr io.Writer) int {
 	if !isTerminal(os.Stdin) || !isTerminal(os.Stdout) {
 		rows := session.Discover()
 		if len(rows) == 0 {
-			return printNoSessions(stderr)
+			return printNoSessions(stderr, "")
 		}
 		tui.PrintTable(stdout, terminalWidth(stdout), rows)
 		return 0
@@ -326,6 +331,21 @@ func runDefault(stdout, stderr io.Writer) int {
 	return 0
 }
 
+func runDemo(stdout, stderr io.Writer) int {
+	turns, err := session.DemoHandoff()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "showagent: demo: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintln(stdout, "Sample hand-off: Codex → Claude Code")
+	_, _ = fmt.Fprintln(stdout, "Conversation read back from the temporary Claude Code session:")
+	for _, turn := range turns {
+		_, _ = fmt.Fprintf(stdout, "\n  %s: %s\n", turn.Role, turn.Text)
+	}
+	_, _ = fmt.Fprintln(stdout, "\nThe temporary session has been removed. Run 'showagent' to choose one of your own.")
+	return 0
+}
+
 // listItem is the machine-consumable shape emitted by `showagent list --json`.
 // Field names are part of the CLI contract; do not rename them.
 type listItem struct {
@@ -339,15 +359,32 @@ type listItem struct {
 
 func runList(args []string, stdout, stderr io.Writer) int {
 	asJSON := false
-	for _, arg := range args {
+	var agent, workspace, query string
+	values := map[string]*string{"--provider": &agent, "--workspace": &workspace, "--query": &query}
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
 		if arg == "--json" {
 			asJSON = true
 			continue
 		}
-		return usageError(stderr, fmt.Sprintf("unknown list argument %q", arg))
+		dest, ok := values[arg]
+		if !ok {
+			return usageError(stderr, fmt.Sprintf("unknown list argument %q", arg))
+		}
+		i++
+		if i == len(args) || strings.HasPrefix(args[i], "--") || strings.TrimSpace(args[i]) == "" {
+			return usageError(stderr, "list "+arg+" needs a value")
+		}
+		*dest = args[i]
 	}
-
-	rows := session.Discover()
+	var provider session.Provider
+	if agent != "" {
+		var err error
+		if provider, err = session.ParseProvider(agent); err != nil {
+			return usageError(stderr, err.Error())
+		}
+	}
+	rows := session.DiscoverFiltered(provider, workspace, query)
 	if asJSON {
 		items := make([]listItem, 0, len(rows))
 		for _, row := range rows {
@@ -374,7 +411,11 @@ func runList(args []string, stdout, stderr io.Writer) int {
 	}
 
 	if len(rows) == 0 {
-		return printNoSessions(stderr)
+		if workspace != "" || query != "" {
+			_, _ = fmt.Fprintln(stderr, "showagent: no sessions matched these filters. Run 'showagent list' to see all sessions.")
+			return 1
+		}
+		return printNoSessions(stderr, provider)
 	}
 	tui.PrintTable(stdout, terminalWidth(stdout), rows)
 	return 0
@@ -382,8 +423,13 @@ func runList(args []string, stdout, stderr io.Writer) int {
 
 // printNoSessions explains exactly which directories were scanned and how to
 // get a first session listed, then returns exit code 1.
-func printNoSessions(stderr io.Writer) int {
-	_, _ = fmt.Fprintln(stderr, "showagent: no supported local sessions found")
+func printNoSessions(stderr io.Writer, provider session.Provider) int {
+	if provider == "" {
+		_, _ = fmt.Fprintln(stderr, "showagent: no supported local sessions found")
+	} else {
+		_, _ = fmt.Fprintf(stderr, "showagent: no %s sessions found\n", provider)
+	}
+	_, _ = fmt.Fprintln(stderr, "try 'showagent demo' for a sample hand-off")
 	_, _ = fmt.Fprintln(stderr, "scanned:")
 	targets := session.ScanTargets()
 	nameWidth := 0
@@ -391,6 +437,9 @@ func printNoSessions(stderr io.Writer) int {
 		nameWidth = max(nameWidth, len(target.Provider))
 	}
 	for _, target := range targets {
+		if provider != "" && target.Provider != provider {
+			continue
+		}
 		line := fmt.Sprintf("  %-*s %s  (override with %s)", nameWidth, target.Provider, session.SafeDisplayText(target.Path), target.EnvVar)
 		if target.Note != "" {
 			line += "  — " + target.Note
@@ -763,7 +812,10 @@ func printHelp(w io.Writer) {
 
 Usage:
   showagent                          open the interactive session picker
-  showagent list [--json]            print sessions (plain table, or JSON with --json)
+  showagent demo                     try a sample Codex to Claude hand-off without an account
+  showagent list [--provider AGENT] [--workspace PATH] [--query TEXT] [--json]
+                                     find sessions by agent, part of a workspace path,
+                                     or text in the path or first/last user prompt
   showagent messages <id|latest> [--all] [--json]
                                      list the last 30 user messages, newest first, with
                                      the numbers --through-user and --before-user take
@@ -815,6 +867,7 @@ Flags:
   --allow-secrets                    (mcp) return transcript values verbatim instead of redacting
 
 Picker keys:
+  v switch Folders / Tree / Repos · in Tree: ← fold or parent, → expand or enter folder
   enter resume · c copy the resume command · y yolo · space collapse group · / search
   n branch from the message you choose · x hand off: choose the message, preview, confirm
   o hand-off target · t scope · C compound · d/del delete · p cycle preview (first/latest/both)

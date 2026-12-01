@@ -15,6 +15,17 @@ Gemini CLI, OpenCode, Antigravity, and Pi.
 [![Latest release](https://img.shields.io/github/v/release/aytzey/showagent)](https://github.com/aytzey/showagent/releases/latest)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+![The picker shows the source workspace, the last user request, and the 11 turns that will move from Codex to Claude Code.](docs/handoff-preview.png)
+
+[Watch a 23-second hand-off](docs/demo.gif) in the real picker with sample
+sessions and simulated agent CLI output. See the [real CLI compatibility
+checks](docs/compatibility.md) for tests with installed agents.
+
+**Try it with an empty history.** Run `showagent demo` to move a sample checkout
+bug from Codex into a temporary Claude Code session and read back the three
+messages. It works offline without either agent installed. The demo, workspace
+views, and list filters require showagent v0.18.0 or newer.
+
 ## Install
 
 **Linux and macOS**
@@ -52,14 +63,14 @@ release asset, run `gh attestation verify FILE --repo aytzey/showagent`.
 
 ## Quick start
 
-![The showagent picker previews a sample Codex to Claude Code hand-off, with 11 turns to carry over and the original session preserved.](docs/handoff-preview.png)
-
-[Watch the 23-second hand-off demo](docs/demo.gif). It uses sample sessions and
-the real showagent picker. The final agent CLI output is simulated.
-
 These hand-off examples use showagent v0.16.0 or newer. Have a saved session,
 its workspace, and a signed-in target CLI on `PATH`. Run `showagent` to see
 local sessions grouped by workspace.
+
+Press `v` to switch between **Folders**, **Tree**, and **Repos**. Tree
+shows sessions inside their directory hierarchy. Repos puts a project's
+sessions under its Git root and marks each subfolder with its relative path,
+such as `↳ apps/api`. [See the three workspace views](docs/discovery.md#workspace-views).
 
 1. Press `/` to search by workspace or words in the first or latest prompt.
    Press `enter` to finish searching, then select the session.
@@ -69,9 +80,16 @@ local sessions grouped by workspace.
 
 ### Hand off from the command line
 
-Run `showagent list` and copy the ID of the Codex session you want. Replace
-`SESSION_ID` below to preview the workspace, transferable turn count, and last
-user request in the range you're copying.
+Find the session you want to move. For example, if you remember discussing
+rate limiting on the API server, narrow the list first:
+
+```sh
+showagent list --provider codex --workspace api-server --query "rate limiting"
+```
+
+The filters match part of the workspace path and text in the first or latest
+user prompt. Use `showagent list` for the full list on any version. Copy the
+session ID from the result to preview exactly what will move.
 
 ```sh
 showagent convert SESSION_ID --to claude --dry-run

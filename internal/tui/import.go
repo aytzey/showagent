@@ -493,11 +493,12 @@ func (m model) applyImportApplied(msg importAppliedMsg) (tea.Model, tea.Cmd) {
 	row := msg.receipt.Row
 	if row.ID != "" {
 		m.providers[row.Provider] = true
-		delete(m.collapsedGroups, row.CWD)
+		m.revealWorkspace(row.CWD)
 		m.allRows = upsertAndSortRows(m.allRows, row)
 		m.list.ResetFilter()
 		cmd := m.list.SetItems(m.currentItems())
 		selectRowItem(&m.list, row)
+		cmd = tea.Batch(cmd, m.scanRepos())
 		return m, cmd
 	}
 	return m, nil

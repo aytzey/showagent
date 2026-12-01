@@ -67,9 +67,53 @@ func plainLine(width, idWidth, agentWidth int, id, provider, date, cwd, preview 
 	return strings.TrimRight(line, " ")
 }
 
-func columnHeader(th *theme, width int, mode previewMode, withWorkspace bool) string {
-	line := composeLine(width, withWorkspace, "  ", "AGENT", "UPDATED", "WORKSPACE", strings.ToUpper(modeLong(mode)))
-	return th.header.Render(line)
+func (m model) layoutBar() string {
+	th := m.render.theme
+	choices := make([]string, 0, len(layoutNames))
+	for i, name := range layoutNames {
+		if workspaceLayout(i) == m.layout {
+			choices = append(choices, th.workspace.Render("["+name+"]"))
+		} else {
+			choices = append(choices, th.muted.Render(name))
+		}
+	}
+	key := th.keyCap.Render("v") + " "
+	bar := key + th.muted.Render("view") + "   " + strings.Join(choices, "   ")
+	if lipgloss.Width(bar) > m.width {
+		return key + "[" + layoutNames[m.layout] + "]"
+	}
+	hint := ""
+	if m.layout == treeLayout {
+		hint = "← parent/fold   → open"
+	} else if m.layout == repoLayout && m.repoScanning {
+		hint = "finding Git roots…"
+	}
+	if hint != "" && lipgloss.Width(bar)+lipgloss.Width(hint)+4 <= m.width {
+		bar += "    " + th.hint.Render(hint)
+	}
+	return bar
+}
+
+func treeGutter(width int) int { return min(12, max(3, width/9)) }
+
+func fitGuide(guide string, width int) string {
+	runes := []rune(guide)
+	if len(runes) <= width {
+		return guide
+	}
+	return "…" + string(runes[len(runes)-width+1:])
+}
+
+func columnHeader(th *theme, width int, mode previewMode, flat bool, layout workspaceLayout) string {
+	inset, location := "", "WORKSPACE"
+	if !flat && layout == treeLayout {
+		inset = strings.Repeat(" ", treeGutter(width))
+	}
+	if !flat && layout == repoLayout {
+		location = "IN REPO"
+	}
+	line := composeLine(width-len(inset), flat || layout == repoLayout, "  ", "AGENT", "UPDATED", location, strings.ToUpper(modeLong(mode)))
+	return th.header.Render(inset + line)
 }
 
 func renderGroupHeader(th *theme, width int, h headerItem, selected bool) string {
@@ -81,7 +125,33 @@ func renderGroupHeader(th *theme, width int, h headerItem, selected bool) string
 	if h.collapsed {
 		icon = "▸"
 	}
-	label := icon + " " + collapseHome(session.SafeDisplayText(h.path))
+	if h.folder.name != "" {
+		available := max(1, width-2-lipgloss.Width(count))
+		nameWidth := available
+		if h.folder.parent != "" && available >= 14 {
+			nameWidth -= min(available*2/5, 2+lipgloss.Width(h.folder.parent))
+		}
+		name := icon + " " + truncateMiddle(h.folder.name, nameWidth)
+		meta := count
+		if room := width - lipgloss.Width(name+meta) - 2; room >= 4 && h.folder.parent != "" {
+			meta += "  " + ansi.Truncate(h.folder.parent, room, "…")
+		}
+		if selected {
+			return th.selected.Width(width).Render(truncateCells(name+meta, width))
+		}
+		return padCells(truncateCells(th.groupHeader.Render(name)+th.muted.Render(meta), width), width)
+	}
+	label := collapseHome(session.SafeDisplayText(h.path))
+	if h.label != "" {
+		label = session.SafeDisplayText(h.label)
+	}
+	if label == "" {
+		label = "(unknown workspace)"
+	}
+	if h.repo {
+		label = "git · " + label
+	}
+	label = fitGuide(h.guide, treeGutter(width)) + icon + " " + label
 	text := truncateMiddle(label, max(1, width-lipgloss.Width(count))) + count
 	if selected {
 		return th.selected.Width(width).Render(truncateCells(text, width))
@@ -108,15 +178,28 @@ func collapseHome(path string) string {
 // renderTableRow draws one session. withWorkspace is false in the grouped view,
 // where the group header already names the workspace and the message gets the
 // space instead.
-func renderTableRow(th *theme, width int, row session.Row, mode previewMode, selected, withWorkspace bool) string {
+func renderTableRow(th *theme, width int, it item, mode previewMode, selected, withWorkspace bool) string {
+	row := it.row
+	guide := ""
+	if it.depth > 0 {
+		inset := treeGutter(width)
+		guide = padCells(fitGuide(it.guide, inset), inset)
+		width -= inset
+	}
 	pw, dw, cw, vw := tableWidths(width, withWorkspace)
 	date := relativeTime(row.LastAt)
 	workspace := collapseHome(session.SafeDisplayText(row.CWD))
+	if it.location != "" {
+		workspace = session.SafeDisplayText(it.location)
+		if subfolder, ok := strings.CutPrefix(workspace, "./"); ok && subfolder != "" {
+			workspace = "↳ " + truncateMiddle(subfolder, max(1, cw-2))
+		}
+	}
 	preview := emptyFallback(session.SafeDisplayText(previewFor(row, mode)))
 
 	if selected {
 		line := composeLine(width, withWorkspace, "❯ ", providerPlainLabel(th, string(row.Provider), pw), date, workspace, preview)
-		return th.selected.Width(width).Render(line)
+		return th.workspaceDim.Render(guide) + th.selected.Width(width).Render(line)
 	}
 
 	cells := []string{
@@ -127,7 +210,7 @@ func renderTableRow(th *theme, width int, row session.Row, mode previewMode, sel
 		cells = append(cells, renderWorkspaceCell(th, workspace, cw))
 	}
 	cells = append(cells, th.message.Width(vw).Render(truncateCells(preview, vw)))
-	return padCells("  "+strings.Join(cells, " "), width)
+	return th.workspaceDim.Render(guide) + padCells("  "+strings.Join(cells, " "), width)
 }
 
 func providerBadge(th *theme, provider string, width int) string {
@@ -310,19 +393,17 @@ func truncateMiddle(value string, width int) string {
 	// sibling workspaces apart.
 	right := min(2*width/3, lipgloss.Width(clean))
 	suffix := rightCells(clean, right)
-	prefixWidth := width - lipgloss.Width(suffix) - 3
-	return truncateCells(clean, prefixWidth) + "..." + suffix
+	prefixWidth := width - lipgloss.Width(suffix) - 1
+	return ansi.Truncate(clean, prefixWidth, "") + "…" + suffix
 }
 
 func rightCells(value string, width int) string {
-	runes := []rune(value)
-	for i := 0; i <= len(runes); i++ {
-		candidate := string(runes[i:])
-		if lipgloss.Width(candidate) <= width {
-			return candidate
-		}
+	for cells := lipgloss.Width(value); cells > width && value != ""; {
+		cluster, n := ansi.FirstGraphemeCluster(value, ansi.GraphemeWidth)
+		value = value[len(cluster):]
+		cells -= n
 	}
-	return ""
+	return value
 }
 
 func clamp(value, low, high int) int {

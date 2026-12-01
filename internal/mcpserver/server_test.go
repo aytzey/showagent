@@ -540,29 +540,11 @@ func TestResolveRowLatestAndMissing(t *testing.T) {
 	}
 }
 
-func TestMatchesFiltersWorkspaceAndQuery(t *testing.T) {
-	row := session.Row{
-		Provider:  session.ProviderCodex,
-		CWD:       "/home/dev/Api-Server",
-		FirstUser: "add rate limiting",
-		LastUser:  "mock the clock",
-	}
-	if !matchesFilters(row, "", "api-server", "") {
-		t.Fatal("workspace match must be case-insensitive")
-	}
-	if !matchesFilters(row, "", "", "API-SERVER") {
-		t.Fatal("query must match the workspace path")
-	}
-	if !matchesFilters(row, session.ProviderCodex, "api", "clock") {
-		t.Fatal("all filters together must match")
-	}
-	if matchesFilters(row, session.ProviderClaude, "", "") {
-		t.Fatal("provider mismatch must exclude the row")
-	}
-	if matchesFilters(row, "", "webapp", "") {
-		t.Fatal("workspace mismatch must exclude the row")
-	}
-	if matchesFilters(row, "", "", "dark mode") {
-		t.Fatal("query mismatch must exclude the row")
+func TestListSessionsQueryMatchesWorkspace(t *testing.T) {
+	setFixtureHomes(t)
+	cs := newTestSession(t)
+	result := callTool[listSessionsResult](t, cs, "list_sessions", map[string]any{"query": "API-SERVER", "provider": "codex"})
+	if result.Total != 1 || len(result.Sessions) != 1 || result.Sessions[0].ID != codexRateLimitID {
+		t.Fatalf("query over workspace: %#v", result)
 	}
 }
