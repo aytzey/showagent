@@ -7,19 +7,20 @@ has not been released yet.
 
 ## Channel snapshot
 
-Checked on 2026-11-28.
+Checked on 2026-12-02.
 
 | Channel | Observed version | What to verify |
 |---|---|---|
-| GitHub latest / shell installer | v0.17.0 | The latest redirect resolves to v0.17.0. Checksums and build attestations verified for all 17 release files. [Release workflow](https://github.com/aytzey/showagent/actions/runs/46132531819) |
-| `go install ...@latest` | v0.17.0 | The Go module proxy resolves this tag, and the installed binary reports `showagent v0.17.0`. |
-| Homebrew tap | 0.17.0 | The formula points to the published archives. Both Ubuntu and macOS installed and tested the binaries. [Formula](https://github.com/aytzey/homebrew-tap/blob/main/Formula/showagent.rb) · [Install checks](https://github.com/aytzey/homebrew-tap/actions/runs/46132915433) |
-| Published MCPB files, MCP Registry and repository `server.json` | 0.17.0 | The registry reports v0.17.0 as active and latest. All five bundle hashes match `SHA256SUMS`, and the repository `server.json` matches the release asset. [Registry publication](https://github.com/aytzey/showagent/actions/runs/46132803101) |
+| GitHub latest / shell installer | v0.18.0 | All 17 release assets passed checksum and build provenance verification. The Linux archive opens the new workspace views. [Release workflow](https://github.com/aytzey/showagent/actions/runs/46774719206) |
+| `go install ...@latest` | v0.18.0 | The public Go module proxy resolves v0.18.0. Installing this version produces a CLI that reports `showagent v0.18.0`. |
+| Homebrew tap | 0.18.0 | The formula uses the four verified archive checksums. Ubuntu and macOS installed and tested the formula. [Formula](https://github.com/aytzey/homebrew-tap/blob/main/Formula/showagent.rb) · [Install checks](https://github.com/aytzey/homebrew-tap/actions/runs/46775348882) |
+| MCP bundles, MCP Registry and repository `server.json` | 0.18.0 | The registry lists this version as active and latest. All five bundle URLs and hashes match the release manifest. [Registry publication](https://github.com/aytzey/showagent/actions/runs/46775267392) |
 
 Features differ between versions, so compare the feature a channel actually
 advertises rather than requiring unrelated packages to have identical version
 numbers:
 
+- The three workspace views, the offline demo and the session list filters are available in v0.18.0.
 - In-place history trimming (`D` in the picker) arrives with v0.17.0.
 - `convert --open`, `transcript --markdown`, the picker's `c` key, and the MCP
   `preview_conversion` tool with the `max_turns` hand-off scope arrive with
