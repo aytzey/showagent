@@ -296,7 +296,8 @@ func claudeTranscriptTurn(line []byte) (Turn, bool) {
 		return Turn{}, false
 	}
 	var record claudeRecord
-	if err := json.Unmarshal(line, &record); err != nil || record.Message == nil {
+	// Claude's replay cache repeats messages that already have native turns.
+	if err := json.Unmarshal(line, &record); err != nil || record.Message == nil || record.Type == "api-request-blob" {
 		return Turn{}, false
 	}
 	role := record.Message.Role

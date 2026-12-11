@@ -50,7 +50,7 @@ extracted folder, run `.\showagent.exe --version` to check the install, then
 <details>
 <summary>Go install, manual downloads, and release details</summary>
 
-You can also install from Go 1.26.11+ with
+You can also install from Go 1.26.12+ with
 `go install github.com/aytzey/showagent/cmd/showagent@latest` or download a
 platform archive from the [latest release](https://github.com/aytzey/showagent/releases/latest).
 For updating and checking which features your install includes, see
@@ -143,6 +143,23 @@ uppercase `D` on that screen to confirm. The conversation keeps its session ID.
 Codex trims whole turns from its active conversation and keeps the previous
 rollout on disk. See the
 [cutoff options and supported formats](docs/cli-reference.md#trimming-a-conversation).
+
+## Resume a Claude Code session after changing organizations
+
+Close the session in Claude Code, then press Enter in the picker or run
+`showagent resume SESSION_ID`. For an organization switch you already
+approved in Claude Code, showagent checks the signed-in account, destination
+organization and session store. Claude handles the resume itself if showagent
+cannot verify the move or find a matching approval.
+
+The session keeps its ID, messages, tool calls, results and attachments.
+Claude can send this history to the destination organization when you continue.
+Showagent saves the original beside the session as
+`SESSION_ID.jsonl.showagent-*.bak`, then removes the old owner, signed thinking
+blocks and request replay cache from the working file. Claude Code registers
+the current login and can regenerate reasoning from the conversation.
+To restore the original, close Claude, save any newer work and copy the
+backup over the session file.
 
 ## Supported agents
 
@@ -275,7 +292,7 @@ overrides. See [discovery and caching](docs/discovery.md).
 
 ### Building
 
-Use Go 1.26.11 or newer.
+Use Go 1.26.12 or newer.
 
 ```sh
 git clone https://github.com/aytzey/showagent.git
