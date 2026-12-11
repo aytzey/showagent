@@ -238,6 +238,11 @@ func Resume(row Row, options ResumeOptions) error {
 	if err := ValidateNativeActions(row); err != nil {
 		return err
 	}
+	if row.Provider == ProviderClaude && row.File != "" {
+		if err := prepareClaudeResume(row); err != nil {
+			return fmt.Errorf("prepare Claude resume: %w", err)
+		}
+	}
 	return launch(row.resumeCWD(), row.ResumeCommand(options))
 }
 

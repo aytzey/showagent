@@ -74,8 +74,8 @@ service's port or provider homes. These checks establish compatibility with the
 tested CLI version, not every OpenCode 2.x release. The existing CI retains its
 race/coverage, lint, vulnerability and cross-platform build jobs. Workflow triggers
 remain unchanged. The first CI run exposed
-GO-2026-6859 in the inherited Go 1.26.10 pin, so the minimum toolchain is now
-Go 1.26.11, the patch already used for local verification.
+GO-2026-6859 in the inherited Go 1.26.10 pin. That release used Go 1.26.11.
+See `go.mod` for the current minimum version.
 
 ### Local discovery candidate, 2026-11-09
 
