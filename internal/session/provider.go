@@ -48,6 +48,7 @@ var registry = []ProviderImpl{
 	geminiProvider{},
 	piProvider{},
 	antigravityProvider{},
+	angelXProvider{},
 }
 
 func providerFor(name Provider) (ProviderImpl, bool) {

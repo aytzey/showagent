@@ -8,8 +8,8 @@ terminal and open it in Codex as a native session in the same workspace. Or
 branch from an earlier user message and take the conversation in a new
 direction.
 
-The picker reads [eight agents' local histories](#supported-agents), including
-Gemini CLI, OpenCode, Antigravity, and Pi.
+The picker reads [nine agents' local histories](#supported-agents), including
+Gemini CLI, OpenCode, Antigravity, Pi, and AngelX.
 
 [![CI](https://github.com/aytzey/showagent/actions/workflows/ci.yml/badge.svg)](https://github.com/aytzey/showagent/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/aytzey/showagent)](https://github.com/aytzey/showagent/releases/latest)
@@ -172,9 +172,10 @@ backup over the session file.
 | OpenCode | `opencode` | `opencode.db` via its CLI | `OPENCODE_DATA_HOME` | Yes |
 | MiMoCode | `mimo` | `mimocode.db` via its CLI | `MIMOCODE_HOME` | Yes |
 | Pi | `pi` | `~/.pi/agent/sessions` | `PI_CODING_AGENT_DIR`, `PI_CODING_AGENT_SESSION_DIR` | Yes |
+| AngelX | `angelX` | `~/.angelX/sessions` | `ANGELX_HOME` | Yes |
 | jcode | `jcode` | `~/.jcode/sessions` | `JCODE_HOME` | Yes |
 
-All eight can be hand-off sources. The picker offers installed targets.
+All nine can be hand-off sources. The picker offers installed targets.
 Antigravity CLI sessions can reopen in `agy`. Antigravity IDE sessions support
 hand-off to another agent. See the [compatibility record](docs/compatibility.md)
 for tested CLI versions, platforms, and transfer directions.
@@ -185,6 +186,10 @@ for tested CLI versions, platforms, and transfer directions.
 - OpenCode, MiMoCode, and jcode appear when their CLI is installed. OpenCode and
   MiMoCode handle imports through their own CLI. See
   [discovery and caching](docs/discovery.md) for OpenCode version differences.
+- `showagent list --provider angelx` reads AngelX v1 project sessions. Hand-offs
+  include user and assistant text, not tool output, harness context or attachments.
+  AngelX 0.2.10 resumes from `~/.angelX/sessions` and cannot combine `--resume`
+  with `--prompt`, so it is not a compound target.
 - Pi follows the active conversation branch. Launch showagent from a project
   to pick up that project's custom Pi session directory. Use
   `PI_CODING_AGENT_SESSION_DIR` to select a directory globally.

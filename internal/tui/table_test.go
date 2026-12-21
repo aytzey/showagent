@@ -132,6 +132,7 @@ func TestProviderBadgeLabels(t *testing.T) {
 		session.ProviderGemini:      " GEMINI ",
 		session.ProviderPi:          "   PI   ",
 		session.ProviderAntigravity: "ANTIGRAV",
+		session.ProviderAngelX:      " ANGELX ",
 	}
 	for _, provider := range session.ProviderOrder() {
 		label, ok := want[provider]

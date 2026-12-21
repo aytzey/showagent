@@ -81,6 +81,12 @@ func LookupExact(id string) (Row, bool) {
 			}
 		}
 	}
+	if nativeLookupID.MatchString(id) {
+		path := filepath.Join(angelXProvider{}.sessions(), id+".json")
+		if row, ok := parseAngelX(path); ok {
+			rows = append(rows, row)
+		}
+	}
 	if len(rows) != 1 {
 		return Row{}, false
 	}

@@ -96,7 +96,7 @@ and `→` expands or moves in. [Workspace views and screenshots](discovery.md#wo
 | `/` | Search agent, session ID, paths, and first or latest user prompt. Every word must match. |
 | `enter` | Resume the selected session in its own agent |
 | `c` | Copy the resume command with the current resume mode |
-| `1` through `8` | Toggle fixed provider slots in this order. Codex, Claude Code, jcode, OpenCode, MiMoCode, Gemini CLI, Pi, Antigravity. |
+| `1` through `9` | Toggle fixed provider slots in this order. Codex, Claude Code, jcode, OpenCode, MiMoCode, Gemini CLI, Pi, Antigravity, AngelX. |
 | `p` | Cycle the preview between first, latest, and both messages |
 | `space` | Collapse or expand the selected workspace group |
 | `o` | Cycle the hand-off target |
@@ -164,7 +164,7 @@ generated summary and memory scratchpad, which can contain deleted content.
 The picker uses `codex delete --force` for Codex and the agent's
 `session delete` command for OpenCode and MiMoCode. For Claude Code it removes
 the session file and its matching index entry. For jcode it removes the
-session file and its backup and journal files. Gemini CLI and Pi sessions are
+session file and its backup and journal files. AngelX, Gemini CLI and Pi sessions are
 deleted by removing their session files. Use Antigravity's own `/resume`
 picker to manage Antigravity conversations.
 

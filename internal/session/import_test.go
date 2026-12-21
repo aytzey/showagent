@@ -60,7 +60,7 @@ func TestApplyImportLocalCreateProvidersPreserveContentAndRetry(t *testing.T) {
 			messages: []ImportMessage{{Role: "assistant", Text: "Only an answer — 東京\n```text\n  preserved\n```"}},
 		},
 	}
-	for _, provider := range []Provider{ProviderCodex, ProviderClaude, ProviderGemini, ProviderJCode, ProviderPi} {
+	for _, provider := range []Provider{ProviderCodex, ProviderClaude, ProviderGemini, ProviderJCode, ProviderPi, ProviderAngelX} {
 		t.Run(string(provider), func(t *testing.T) {
 			for _, source := range sources {
 				t.Run(source.name, func(t *testing.T) {

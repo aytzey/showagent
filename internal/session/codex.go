@@ -2,6 +2,7 @@ package session
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -30,8 +31,8 @@ func (p codexProvider) Discover() []Row {
 	return discoverCodex(p.Home())
 }
 
-func (p codexProvider) DiscoverContext(ctx context.Context) []Row {
-	return discoverCodexContext(ctx, p.Home())
+func (p codexProvider) DiscoverContext(ctx context.Context, emit func([]Row)) []Row {
+	return discoverCodexContext(ctx, p.Home(), emit)
 }
 
 func (codexProvider) ResumeArgs(row Row, options ResumeOptions) []string {
@@ -118,10 +119,10 @@ type codexMessagePayload struct {
 }
 
 func discoverCodex(codexHome string) []Row {
-	return discoverCodexContext(context.Background(), codexHome)
+	return discoverCodexContext(context.Background(), codexHome, nil)
 }
 
-func discoverCodexContext(ctx context.Context, codexHome string) []Row {
+func discoverCodexContext(ctx context.Context, codexHome string, emit func([]Row)) []Row {
 	// Multica keeps daemon-managed Codex conversations in per-agent/issue
 	// stores beside the user's ordinary sessions so native Codex does not index
 	// thousands of task threads. Showagent is the explicit cross-agent history
@@ -130,6 +131,9 @@ func discoverCodexContext(ctx context.Context, codexHome string) []Row {
 	var rows []Row
 	multicaRoot := filepath.Join(codexHome, "multica-sessions")
 	for _, target := range codexScanTargets(codexHome) {
+		if ctx.Err() != nil {
+			break
+		}
 		var discovered []Row
 		if target.Path == multicaRoot {
 			discovered = parseRowsCached(discoveryCacheKey("codex", target.Path), jsonlPaths(target.Path), parseCodex)
@@ -137,7 +141,7 @@ func discoverCodexContext(ctx context.Context, codexHome string) []Row {
 				discovered[index].HandoffOnly = true
 			}
 		} else {
-			discovered = discoverCodexRevisions(ctx, target.Path)
+			discovered = discoverCodexRevisions(ctx, target.Path, emit)
 		}
 		rows = append(rows, discovered...)
 	}
@@ -185,6 +189,13 @@ func parseCodex(path string) (Row, bool) {
 	}, true
 }
 
+// Skip tool output and other unrelated records before decoding large payloads.
+// Escaped discriminators still go through the normal JSON checks.
+func codexPreviewCandidate(line []byte, metadata string) bool {
+	return bytes.Contains(line, []byte(metadata)) || bytes.Contains(line, []byte(`"user"`)) ||
+		bytes.Contains(line, []byte(`\u00`))
+}
+
 func scanCodexStart(path string) (string, string, string) {
 	id := sessionIDFromPath(path)
 	cwd := ""
@@ -200,13 +211,13 @@ func scanCodexStart(path string) (string, string, string) {
 	scanner.Buffer(make([]byte, 64*1024), scanBufferMax)
 	metaSeen := false
 	for scanner.Scan() {
-		line := scanner.Text()
-		if strings.TrimSpace(line) == "" {
+		line := scanner.Bytes()
+		if !codexPreviewCandidate(line, `"session_meta"`) {
 			continue
 		}
 
 		var record codexLine
-		if err := json.Unmarshal([]byte(line), &record); err != nil {
+		if err := json.Unmarshal(line, &record); err != nil {
 			continue
 		}
 
@@ -270,13 +281,17 @@ type codexTail struct {
 // three full-file scans.
 func scanCodexTail(path string) codexTail {
 	var tail codexTail
-	_ = reverseLines(path, func(line string) bool {
+	_ = reverseLineBytes(path, func(line []byte) bool {
+		line = bytes.TrimSpace(line)
 		if !tail.hasTimestamp {
-			tail.lastAt, tail.hasTimestamp = timestampFromLine(line)
+			tail.lastAt, tail.hasTimestamp = timestampFromLine(string(line))
+		}
+		if !codexPreviewCandidate(line, `"turn_context"`) {
+			return true
 		}
 
 		var record codexLine
-		if err := json.Unmarshal([]byte(line), &record); err != nil {
+		if err := json.Unmarshal(line, &record); err != nil {
 			return true
 		}
 		switch record.Type {

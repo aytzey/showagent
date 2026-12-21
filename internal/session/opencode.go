@@ -124,7 +124,7 @@ func (p opencodeProvider) ScanTargets() []ScanTarget {
 }
 
 func (p opencodeProvider) Discover() []Row {
-	return p.DiscoverContext(context.Background())
+	return p.DiscoverContext(context.Background(), nil)
 }
 
 func (p opencodeProvider) ResumeArgs(row Row, options ResumeOptions) []string {
@@ -207,7 +207,7 @@ type opencodeSessionEntry struct {
 	ImportSource string `json:"import_source"`
 }
 
-func (p opencodeProvider) DiscoverContext(ctx context.Context) []Row {
+func (p opencodeProvider) DiscoverContext(ctx context.Context, _ func([]Row)) []Row {
 	if ctx.Err() != nil || !ProviderCommandAvailable(p.Name()) || !p.databaseExists() {
 		return nil
 	}

@@ -14,7 +14,7 @@ The MCP server runs locally over stdio. It has no hosted account, telemetry, or 
 | `branch_session` | Required exact `id`; optional `through_user`, `before_user`, `max_turns` | Writes a new native session for the same provider. It does not change the source. Requires the default writable server and explicit user confirmation. |
 | `convert_session` | Required exact `id`, `target`; optional `through_user`, `before_user`, `max_turns` | Writes a new native session for the target provider. It does not change the source. Requires the default writable server and explicit user confirmation. |
 
-Valid provider IDs include `codex`, `claude`, `gemini`, `antigravity`, `opencode`, `mimocode`, `jcode`, and `pi`. `antigravity` sessions can be converted from, but not into. Conversion to OpenCode or MiMoCode requires that provider's CLI because showagent uses the CLI to import.
+Valid provider IDs include `codex`, `claude`, `gemini`, `antigravity`, `opencode`, `mimocode`, `jcode`, `pi`, and `angelx`. `antigravity` sessions can be converted from, but not into. Conversion to OpenCode or MiMoCode requires that provider's CLI because showagent uses the CLI to import.
 
 Antigravity cannot receive a new session, so `branch_session` is unsupported for every Antigravity session. Antigravity IDE sessions also cannot be natively resumed; the read-only `resume_command` tool returns an error for those sessions. A successful resume command is required before offering native resume.
 

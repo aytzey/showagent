@@ -155,16 +155,28 @@ func discoverClaude(claudeHome string) []Row {
 		}
 		filtered = append(filtered, path)
 	}
-	return parseRowsCached(discoveryCacheKey("claude", claudeHome), filtered, parseClaude)
+	userHome, _ := os.UserHomeDir()
+	return parseRowsCached(claudeDiscoveryCacheKey(claudeHome, userHome), filtered, func(path string) (Row, bool) {
+		return parseClaudeInHome(path, userHome, claudeHome)
+	})
+}
+
+func claudeDiscoveryCacheKey(claudeHome, userHome string) string {
+	return discoveryCacheKey("claude-workspace:"+userHome, claudeHome)
 }
 
 func parseClaude(path string) (Row, bool) {
+	userHome, _ := os.UserHomeDir()
+	return parseClaudeInHome(path, userHome, defaultClaudeHome())
+}
+
+func parseClaudeInHome(path, userHome, claudeHome string) (Row, bool) {
 	projectDir := filepath.Base(filepath.Dir(path))
 	id, launchCWD, firstExistingCWD, firstUser, ok := scanClaudeHead(path, projectDir)
 	if !ok || id == "" {
 		return Row{}, false
 	}
-	tail := scanClaudeTail(path)
+	tail := scanClaudeTail(path, userHome, claudeHome)
 	if tail.id != "" {
 		id = tail.id
 	}
@@ -174,6 +186,9 @@ func parseClaude(path string) (Row, bool) {
 	}
 	if launchCWD == "" {
 		launchCWD = firstExistingCWD
+	}
+	if tail.workspace != "" {
+		cwd = tail.workspace
 	}
 
 	timestamp, ok := parseTimestamp(tail.lastAt)
@@ -245,15 +260,21 @@ func scanClaudeHead(path string, projectDir string) (id, launchCWD, firstExistin
 }
 
 type claudeTail struct {
-	id       string
-	cwd      string
-	lastAt   string
-	lastUser string
+	id        string
+	cwd       string
+	workspace string
+	lastAt    string
+	lastUser  string
 }
 
-func scanClaudeTail(path string) claudeTail {
+func scanClaudeTail(path, userHome, claudeHome string) claudeTail {
 	var tail claudeTail
+	// shortcut: look for a return home in the last MiB, use a full index if older transitions need to persist.
+	workspaceBytes := 1 << 20
 	_ = reverseLines(path, func(line string) bool {
+		if workspaceBytes > 0 {
+			workspaceBytes -= len(line)
+		}
 		var record claudeRecord
 		if err := json.Unmarshal([]byte(line), &record); err != nil {
 			return true
@@ -261,8 +282,22 @@ func scanClaudeTail(path string) claudeTail {
 		if tail.id == "" {
 			tail.id = record.SessionID
 		}
+		cwd := strings.TrimSpace(record.CWD)
 		if tail.cwd == "" {
-			tail.cwd = strings.TrimSpace(record.CWD)
+			tail.cwd = cwd
+		}
+		if workspaceBytes > 0 && tail.cwd != "" {
+			switch {
+			case tail.cwd != userHome || (cwd != "" && cwd != userHome):
+				workspaceBytes = 0
+			case cwd == userHome && record.Type == "attachment":
+				if previous := claudePreviousDirectory(line); previous != "" {
+					workspaceBytes = 0
+					if filepath.IsAbs(previous) && previous != userHome && previous != claudeHome && !pathWithin(claudeHome, previous) {
+						tail.workspace = previous
+					}
+				}
+			}
 		}
 		if tail.lastAt == "" {
 			tail.lastAt = record.Timestamp
@@ -270,9 +305,32 @@ func scanClaudeTail(path string) claudeTail {
 		if tail.lastUser == "" {
 			tail.lastUser = claudeUserText(record)
 		}
-		return tail.id == "" || tail.cwd == "" || tail.lastAt == "" || tail.lastUser == ""
+		return tail.id == "" || tail.cwd == "" || tail.lastAt == "" || tail.lastUser == "" || workspaceBytes > 0
 	})
 	return tail
+}
+
+func claudePreviousDirectory(line string) string {
+	var record struct {
+		Attachment struct {
+			Type    string `json:"type"`
+			Changes []struct {
+				Field string          `json:"field"`
+				From  json.RawMessage `json:"from"`
+			} `json:"changes"`
+		} `json:"attachment"`
+	}
+	if json.Unmarshal([]byte(line), &record) == nil && record.Attachment.Type == "environment" {
+		for _, change := range record.Attachment.Changes {
+			if change.Field == "workingDirectory" {
+				var previous string
+				if json.Unmarshal(change.From, &previous) == nil {
+					return strings.TrimSpace(previous)
+				}
+			}
+		}
+	}
+	return ""
 }
 
 func claudeUserText(record claudeRecord) string {

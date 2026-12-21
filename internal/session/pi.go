@@ -190,7 +190,7 @@ func defaultPiSessionDir(cwd string) string {
 }
 
 func discoverPi(root string) []Row {
-	return parseRowsBounded(jsonlPaths(root), parsePi)
+	return parseRowsBounded(jsonlPaths(root), parsePi, nil)
 }
 
 func parsePi(path string) (Row, bool) {

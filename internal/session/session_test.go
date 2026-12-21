@@ -2,6 +2,7 @@ package session
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -20,6 +21,7 @@ func TestDiscoverFindsCodexAndClaudeSessions(t *testing.T) {
 	t.Setenv("MIMOCODE_HOME", filepath.Join(root, "empty-mimocode"))
 	t.Setenv("GEMINI_CLI_HOME", filepath.Join(root, "empty-gemini"))
 	t.Setenv("ANTIGRAVITY_HOME", filepath.Join(root, "empty-antigravity"))
+	t.Setenv("ANGELX_HOME", filepath.Join(root, "empty-angelx"))
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(root, "empty-pi"))
 	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "")
 
@@ -335,6 +337,44 @@ func TestClaudeResumeUsesObservedCWDWhenProjectSlugIsLossy(t *testing.T) {
 	}
 }
 
+func TestClaudeKeepsWorkspaceAfterReturningHome(t *testing.T) {
+	home := t.TempDir()
+	setEmptyHomes(t, home)
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	claudeHome := filepath.Join(home, ".claude")
+	t.Setenv("CLAUDE_HOME", claudeHome)
+	project := filepath.Join(home, "visa-project")
+	sessionID := "cccccccc-1111-2222-3333-dddddddddddd"
+	path := filepath.Join(claudeHome, "projects", claudeProjectDir(home), sessionID+".jsonl")
+	writeFile(t, path, fmt.Sprintf(`
+{"type":"user","message":{"role":"user","content":"start"},"timestamp":"2026-06-02T10:00:00Z","cwd":%q}
+{"type":"user","message":{"role":"user","content":"work in project"},"timestamp":"2026-06-02T10:01:00Z","cwd":%q}
+{"type":"attachment","attachment":{"type":"environment","changes":[{"field":"workingDirectory","from":%q},{"field":"isGitRepo","from":true}]},"timestamp":"2026-06-02T10:02:00Z","cwd":%q}
+{"type":"user","message":{"role":"user","content":"finish"},"timestamp":"2026-06-02T10:03:00Z","cwd":%q}
+`, home, project, project, home, home))
+
+	rows := discoverClaude(claudeHome)
+	if len(rows) != 1 {
+		t.Fatalf("rows = %d, want 1", len(rows))
+	}
+	if got := rows[0].CWD; got != project {
+		t.Errorf("workspace after returning home = %q, want %q", got, project)
+	}
+	if got := rows[0].resumeCWD(); got != home {
+		t.Errorf("resume cwd = %q, want Claude project bucket cwd %q", got, home)
+	}
+	if rows[0].LastUser != "finish" {
+		t.Errorf("last prompt = %q, want finish", rows[0].LastUser)
+	}
+	direct, ok := LookupExact(sessionID)
+	if !ok || direct.CWD != rows[0].CWD || direct.resumeCWD() != rows[0].resumeCWD() {
+		t.Errorf("direct lookup workspace = %q and resume cwd = %q (found %t), want %q and %q",
+			direct.CWD, direct.resumeCWD(), ok, rows[0].CWD, rows[0].resumeCWD())
+	}
+}
+
 func TestClaudeDoesNotGuessWorkspaceFromLossyProjectSlug(t *testing.T) {
 	root := t.TempDir()
 	claudeHome := filepath.Join(root, "claude")
@@ -545,6 +585,7 @@ func TestConvertCodexToClaudeCreatesSessionFile(t *testing.T) {
 	t.Setenv("OPENCODE_DATA_HOME", filepath.Join(root, "empty-opencode"))
 	t.Setenv("GEMINI_CLI_HOME", filepath.Join(root, "empty-gemini"))
 	t.Setenv("ANTIGRAVITY_HOME", filepath.Join(root, "empty-antigravity"))
+	t.Setenv("ANGELX_HOME", filepath.Join(root, "empty-angelx"))
 
 	sourcePath := filepath.Join(root, "source-codex.jsonl")
 	writeFile(t, sourcePath, `
@@ -622,6 +663,7 @@ func TestConvertClaudeToCodexRespectsScope(t *testing.T) {
 	t.Setenv("OPENCODE_DATA_HOME", filepath.Join(root, "empty-opencode"))
 	t.Setenv("GEMINI_CLI_HOME", filepath.Join(root, "empty-gemini"))
 	t.Setenv("ANTIGRAVITY_HOME", filepath.Join(root, "empty-antigravity"))
+	t.Setenv("ANGELX_HOME", filepath.Join(root, "empty-angelx"))
 
 	sourcePath := filepath.Join(root, "source-claude.jsonl")
 	writeFile(t, sourcePath, `
@@ -675,6 +717,7 @@ func TestConvertJCodeToCodexRespectsScope(t *testing.T) {
 	t.Setenv("OPENCODE_DATA_HOME", filepath.Join(root, "empty-opencode"))
 	t.Setenv("GEMINI_CLI_HOME", filepath.Join(root, "empty-gemini"))
 	t.Setenv("ANTIGRAVITY_HOME", filepath.Join(root, "empty-antigravity"))
+	t.Setenv("ANGELX_HOME", filepath.Join(root, "empty-angelx"))
 	withFakeCommand(t, "jcode")
 
 	sourcePath := filepath.Join(root, "jcode", "sessions", "session_showagent_1_deadbeef.json")
@@ -717,6 +760,7 @@ func TestConvertCodexToJCodeCreatesSessionFile(t *testing.T) {
 	t.Setenv("OPENCODE_DATA_HOME", filepath.Join(root, "empty-opencode"))
 	t.Setenv("GEMINI_CLI_HOME", filepath.Join(root, "empty-gemini"))
 	t.Setenv("ANTIGRAVITY_HOME", filepath.Join(root, "empty-antigravity"))
+	t.Setenv("ANGELX_HOME", filepath.Join(root, "empty-angelx"))
 	withFakeCommand(t, "jcode")
 	writeFile(t, filepath.Join(jcodeHome, "config.toml"), `[provider]
 default_provider = "claude"
@@ -1047,13 +1091,14 @@ func TestScanTargetsReportEnvOverrides(t *testing.T) {
 	t.Setenv("MIMOCODE_HOME", filepath.Join(root, "empty-mimocode"))
 	t.Setenv("GEMINI_CLI_HOME", filepath.Join(root, "empty-gemini"))
 	t.Setenv("ANTIGRAVITY_HOME", filepath.Join(root, "empty-antigravity"))
+	t.Setenv("ANGELX_HOME", filepath.Join(root, "empty-angelx"))
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(root, "pi"))
 	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "")
 	t.Setenv("PATH", filepath.Join(root, "empty-bin"))
 
 	targets := ScanTargets()
-	if len(targets) != 9 {
-		t.Fatalf("targets = %d, want 9", len(targets))
+	if len(targets) != 10 {
+		t.Fatalf("targets = %d, want 10", len(targets))
 	}
 	want := []ScanTarget{
 		{Provider: ProviderCodex, Path: filepath.Join(root, "codex", "sessions"), EnvVar: "CODEX_HOME"},
@@ -1065,6 +1110,7 @@ func TestScanTargetsReportEnvOverrides(t *testing.T) {
 		{Provider: ProviderGemini, Path: filepath.Join(root, "empty-gemini", ".gemini", "tmp"), EnvVar: "GEMINI_CLI_HOME"},
 		{Provider: ProviderPi, Path: filepath.Join(root, "pi", "sessions"), EnvVar: "PI_CODING_AGENT_SESSION_DIR or PI_CODING_AGENT_DIR"},
 		{Provider: ProviderAntigravity, Path: filepath.Join(root, "empty-antigravity", "antigravity-cli", "brain"), EnvVar: "ANTIGRAVITY_HOME"},
+		{Provider: ProviderAngelX, Path: filepath.Join(root, "empty-angelx", "sessions"), EnvVar: "ANGELX_HOME"},
 	}
 	for index, target := range targets {
 		expected := want[index]

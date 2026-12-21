@@ -492,7 +492,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.done {
 			return m.Update(sessionsLoadedMsg{rows: m.allRows})
 		}
-		if m.rescanning {
+		if m.rescanning && !msg.rows.Append {
 			m.copyFallback = ""
 			kept := make([]session.Row, 0, len(m.allRows))
 			for _, row := range m.allRows {
@@ -1559,6 +1559,8 @@ func (m model) providerWord(p session.Provider) string {
 // claiming a bypass the provider's CLI does not have.
 func yoloEffect(provider session.Provider) string {
 	switch provider {
+	case session.ProviderAngelX:
+		return "adds --yolo"
 	case session.ProviderClaude, session.ProviderAntigravity:
 		return "skips permission prompts"
 	case session.ProviderJCode, session.ProviderPi:
