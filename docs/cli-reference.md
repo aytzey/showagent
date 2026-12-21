@@ -10,6 +10,30 @@ Code's format in a temporary directory, and prints the conversation it reads
 back. The directory is removed at the end. Your history and project files stay
 untouched. The demo runs offline and requires only the showagent binary.
 
+## Showagent Wrapped
+
+```sh
+showagent wrapped          # current year
+showagent wrapped 2025     # a specific year
+showagent wrapped --demo   # sample data, skips session discovery
+```
+
+Each run writes a new self-contained HTML file in the current directory and
+prints a file link. Open it in your browser to download the skyline as PNG
+or SVG. If your browser blocks canvas export, choose SVG. Expand **Monthly
+counts by agent** for the exact numbers.
+
+Each session in the local picker counts once, in the month of its last
+update in your local time zone. Updating an old session can move it to a
+different month or year. Sessions without a timestamp are skipped. Workspaces
+count distinct known directory paths, including subfolders of the same repo.
+Tower heights use a square root scale to keep quiet months visible. Window
+colors approximate each agent's share.
+
+The report and images include counts and agent names. They omit conversation
+text, session IDs and directory names. Showagent uploads nothing. Review the
+activity pattern before sharing.
+
 ## Scripting
 
 `showagent list --json` returns an array sorted by most recent update first.
