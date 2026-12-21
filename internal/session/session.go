@@ -596,6 +596,13 @@ func scanLinesBuffered(r io.Reader, size int, visit func([]byte)) error {
 // bytes, and a longer line is degraded to its trailing scanBufferMax bytes so
 // a newline-poor multi-gigabyte file is never held in memory at once.
 func reverseLines(path string, fn func(string) bool) error {
+	return reverseLineBytes(path, func(line []byte) bool {
+		text := strings.TrimSpace(string(line))
+		return text == "" || fn(text)
+	})
+}
+
+func reverseLineBytes(path string, fn func([]byte) bool) error {
 	file, err := os.Open(path)
 	if err != nil {
 		return err
@@ -605,10 +612,7 @@ func reverseLines(path string, fn func(string) bool) error {
 	if err != nil {
 		return err
 	}
-	return walkReverseLines(file, info.Size(), false, func(line []byte) bool {
-		text := strings.TrimSpace(string(line))
-		return text == "" || fn(text)
-	})
+	return walkReverseLines(file, info.Size(), false, fn)
 }
 
 // strict uses scanLines' record-size limit, including a terminating newline.
@@ -732,7 +736,7 @@ func sessionPaths(root string, accept func(string) bool) []string {
 // parseRowsBounded parses independent session files with a small worker pool.
 // Four readers keep SSDs busy without multiplying 16 MiB scanner buffers or
 // turning discovery into an unbounded goroutine fan-out on large archives.
-func parseRowsBounded(paths []string, parse func(string) (Row, bool)) []Row {
+func parseRowsBounded(paths []string, parse func(string) (Row, bool), emit func([]Row)) []Row {
 	if len(paths) == 0 {
 		return nil
 	}
@@ -761,8 +765,15 @@ func parseRowsBounded(paths []string, parse func(string) (Row, bool)) []Row {
 	}()
 
 	parsed := make([]Row, 0, len(paths))
+	// Fill the first screen early, then amortize sorting and rendering.
+	batchSize := 12
 	for row := range rows {
 		parsed = append(parsed, row)
+		if emit != nil && len(parsed) == batchSize {
+			emit(parsed[:len(parsed):len(parsed)])
+			parsed = parsed[len(parsed):]
+			batchSize = 128
+		}
 	}
 	return parsed
 }

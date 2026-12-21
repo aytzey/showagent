@@ -69,7 +69,7 @@ func TestContinuationCopiesOnlyThroughSelectedUserAcrossTargets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, target := range []Provider{ProviderCodex, ProviderClaude, ProviderPi, ProviderGemini, ProviderJCode} {
+	for _, target := range []Provider{ProviderCodex, ProviderClaude, ProviderPi, ProviderGemini, ProviderJCode, ProviderAngelX} {
 		t.Run(string(target), func(t *testing.T) {
 			options := HandoffOptions{ThroughUser: 2}
 			preview, err := PreviewConversion(source, target, options)

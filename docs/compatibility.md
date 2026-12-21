@@ -1,7 +1,7 @@
 # Compatibility evidence
 
 showagent implements adapters for Codex, Claude Code, Gemini CLI, Antigravity,
-OpenCode, MiMoCode, jcode, and Pi. An implemented adapter is not a promise that every released
+OpenCode, MiMoCode, jcode, Pi, and AngelX. An implemented adapter is not a promise that every released
 CLI version, platform, and transfer direction has passed a native-resume
 test. This page distinguishes the checks we can report.
 

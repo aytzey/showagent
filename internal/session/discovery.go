@@ -12,10 +12,11 @@ import (
 	"sync"
 )
 
-// ProviderSessions contains one completed provider scan.
+// ProviderSessions contains a disjoint batch of discovered rows.
 type ProviderSessions struct {
 	Provider Provider
 	Rows     []Row
+	Append   bool // Only the first batch replaces old rows during a rescan.
 }
 
 // Discovery owns a provider scan and its read-only CLI processes.
@@ -37,7 +38,7 @@ func (d *Discovery) Stop() {
 }
 
 type contextualDiscoverer interface {
-	DiscoverContext(context.Context) []Row
+	DiscoverContext(context.Context, func([]Row)) []Row
 }
 
 func discoverProviders(providers []ProviderImpl) <-chan ProviderSessions {
@@ -55,16 +56,23 @@ func startDiscovery(providers []ProviderImpl) *Discovery {
 			discovery.native.Add(1)
 		}
 		wg.Go(func() {
+			sent := false
+			emit := func(rows []Row) {
+				select {
+				case results <- ProviderSessions{Provider: impl.Name(), Rows: rows, Append: sent}:
+					sent = true
+				case <-ctx.Done():
+				}
+			}
 			var rows []Row
 			if cancellable {
 				defer discovery.native.Done()
-				rows = native.DiscoverContext(ctx)
+				rows = native.DiscoverContext(ctx, emit)
 			} else {
 				rows = impl.Discover()
 			}
-			select {
-			case results <- ProviderSessions{Provider: impl.Name(), Rows: rows}:
-			case <-ctx.Done():
+			if !sent || len(rows) > 0 {
+				emit(rows)
 			}
 		})
 	}
@@ -98,6 +106,10 @@ type cachedDiscoveryRow struct {
 }
 
 func parseRowsCached(key string, paths []string, parse func(string) (Row, bool)) []Row {
+	return parseRowsCachedContext(context.Background(), key, paths, parse, nil)
+}
+
+func parseRowsCachedContext(ctx context.Context, key string, paths []string, parse func(string) (Row, bool), emit func([]Row)) []Row {
 	var previous map[string]cachedDiscoveryRow
 	if !readDiscoveryCache(key, &previous) {
 		previous = nil
@@ -106,6 +118,9 @@ func parseRowsCached(key string, paths []string, parse func(string) (Row, bool))
 	changed := len(previous) != len(paths)
 	var mu sync.Mutex
 	rows := parseRowsBounded(paths, func(path string) (Row, bool) {
+		if ctx.Err() != nil {
+			return Row{}, false
+		}
 		before, exists := stampFile(path)
 		if !exists {
 			mu.Lock()
@@ -132,8 +147,8 @@ func parseRowsCached(key string, paths []string, parse func(string) (Row, bool))
 		changed = changed || !hit || !exists || before != after
 		mu.Unlock()
 		return entry.Row, entry.Valid
-	})
-	if changed {
+	}, emit)
+	if changed && ctx.Err() == nil {
 		for path, entry := range next {
 			if stamp, exists := stampFile(path); !exists || stamp != entry.Stamp {
 				delete(next, path)
@@ -206,8 +221,13 @@ func removeDiscoveryPreview(row Row, impl ProviderImpl) {
 			roots = append(roots, target.Path)
 		}
 		removeCachedDiscoveryRow(discoveryCacheKey("codex:revisions", filepath.Join(impl.Home(), "sessions")), row.File)
+	case ProviderAngelX:
+		roots = []string{filepath.Join(impl.Home(), "sessions")}
 	case ProviderClaude:
-		roots = []string{impl.Home()}
+		claudeHome := impl.Home()
+		userHome, _ := os.UserHomeDir()
+		removeCachedDiscoveryRow(claudeDiscoveryCacheKey(claudeHome, userHome), row.File)
+		roots = []string{claudeHome}
 	case ProviderOpenCode, ProviderMiMo:
 		key := discoveryCacheKey(string(row.Provider)+":db", impl.Home())
 		var cached opencodeDiscoveryCache

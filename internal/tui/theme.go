@@ -71,6 +71,7 @@ var providerAccents = map[session.Provider]badgeColors{
 	session.ProviderMiMo:        {lightBg: "#9A6700", darkBg: "#E3B341", lightFg: "#FFFFFF", darkFg: "#0D1117"},
 	session.ProviderGemini:      {lightBg: "#B04A17", darkBg: "#F0883E", lightFg: "#FFFFFF", darkFg: "#0D1117"},
 	session.ProviderPi:          {lightBg: "#424A53", darkBg: "#C9D1D9", lightFg: "#FFFFFF", darkFg: "#0D1117"},
+	session.ProviderAngelX:      {lightBg: "#B42330", darkBg: "#FF8178", lightFg: "#FFFFFF", darkFg: "#0D1117"},
 	session.ProviderAntigravity: {lightBg: "#BF3989", darkBg: "#F778BA", lightFg: "#FFFFFF", darkFg: "#0D1117"},
 }
 

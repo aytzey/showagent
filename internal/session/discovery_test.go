@@ -124,7 +124,8 @@ func TestDeleteAlsoRemovesPersistedSessionPreview(t *testing.T) {
 	if len(rows) != 1 {
 		t.Fatalf("session fixture was not discovered: %#v", rows)
 	}
-	cachePath := discoveryCachePath(discoveryCacheKey("claude", home))
+	userHome, _ := os.UserHomeDir()
+	cachePath := discoveryCachePath(claudeDiscoveryCacheKey(home, userHome))
 	if _, err := os.Stat(cachePath); err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +318,7 @@ type contextualDiscoveryProvider struct {
 	stopped chan struct{}
 }
 
-func (p contextualDiscoveryProvider) DiscoverContext(ctx context.Context) []Row {
+func (p contextualDiscoveryProvider) DiscoverContext(ctx context.Context, _ func([]Row)) []Row {
 	close(p.started)
 	<-ctx.Done()
 	close(p.stopped)
@@ -372,6 +373,57 @@ func TestDiscoveryEmitsReadyProviderWithoutWaitingForSlowProvider(t *testing.T) 
 	}
 }
 
+func TestCodexDiscoveryStreamsOrdinarySessionsBeforeNativeRevisions(t *testing.T) {
+	original, revised, _ := newCodexTrimFixture(t)
+	installFakeCodexAppServer(t, revised, filepath.Join(t.TempDir(), "methods"), fakeCodexAppServerOptions{
+		NativeHistoryMode: "paginated", NativeTurns: testCodexNativeTurns,
+	})
+	const count = 150
+	for i := range count {
+		path := filepath.Join(defaultCodexHome(), "sessions", fmt.Sprintf("rollout-%03d.jsonl", i))
+		writeFile(t, path, strings.Replace(codexSourceFixture, "aaaaaaaa-1111-2222-3333-bbbbbbbbbbbb", fmt.Sprint(i), 1))
+	}
+	for range 2 {
+		seen := make(map[string]bool)
+		batches := 0
+		for result := range discoverProviders([]ProviderImpl{codexProvider{}}) {
+			if result.Append != (batches > 0) || len(result.Rows) == 0 {
+				t.Fatalf("unexpected batch %d, append=%v, rows=%d", batches, result.Append, len(result.Rows))
+			}
+			batches++
+			for _, row := range result.Rows {
+				if seen[row.ID] || row.File == original.File {
+					t.Fatalf("duplicate or retired rollout: %s", row.File)
+				}
+				if row.ID == original.ID && (len(seen) != count || !sameImportPath(row.File, revised.File)) {
+					t.Fatalf("unexpected revision after %d ordinary rows: %s", len(seen), row.File)
+				}
+				seen[row.ID] = true
+			}
+		}
+		if batches < 3 || len(seen) != count+1 || !seen[original.ID] {
+			t.Fatalf("got %d batches, %d sessions", batches, len(seen))
+		}
+	}
+}
+
+func TestCodexPreviewKeepsEscapedRecordsAndLastEventTime(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "rollout.jsonl")
+	writeFile(t, path, `
+{"type":"session_\u006deta","payload":{"id":"original","cwd":"/first"}}
+{"type":"response_item","payload":{"type":"message","role":"\u0075ser","content":"start"}}
+{"type":"turn_\u0063ontext","payload":{"cwd":"/last"}}
+{"type":"response_item","payload":{"type":"message","role":"us\u0065r","content":"finish"}}
+{"type":"response_item","payload":{"type":"function_call_output","output":"user"}}
+{"type":"event_msg","timestamp":"2026-12-01T12:34:56Z","payload":"`+strings.Repeat("x", 128*1024)+`"}
+`)
+	row, ok := parseCodex(path)
+	if !ok || row.ID != "original" || row.CWD != "/last" || row.FirstUser != "start" || row.LastUser != "finish" ||
+		row.LastAt.Format(time.RFC3339) != "2026-12-01T12:34:56Z" {
+		t.Fatalf("unexpected preview: %+v", row)
+	}
+}
+
 func TestClaudeDiscoveryRefreshesFallbackWhenWorkspaceAvailabilityChanges(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := t.TempDir()
@@ -383,14 +435,14 @@ func TestClaudeDiscoveryRefreshesFallbackWhenWorkspaceAvailabilityChanges(t *tes
 	writeFile(t, path, `{"type":"user","sessionId":"session","cwd":"`+first+`","timestamp":"2026-06-01T09:00:00Z","message":{"role":"user","content":"first"}}
 {"type":"user","sessionId":"session","cwd":"`+fallback+`","timestamp":"2026-06-01T10:00:00Z","message":{"role":"user","content":"latest"}}
 {"type":"assistant","sessionId":"session","cwd":"`+filepath.Join(root, "unavailable-tail")+`","timestamp":"2026-06-01T11:00:00Z","message":{"role":"assistant","content":"done"}}`)
-	rows := parseRowsCached(root, []string{path}, parseClaude)
+	rows := discoverClaude(root)
 	if len(rows) != 1 || rows[0].LaunchCWD != fallback {
 		t.Fatalf("missing workspace did not use an existing fallback: %#v", rows)
 	}
 	if err := os.Mkdir(first, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	rows = parseRowsCached(root, []string{path}, parseClaude)
+	rows = discoverClaude(root)
 	if len(rows) != 1 || rows[0].LaunchCWD != first {
 		t.Fatalf("cached fallback ignored a restored workspace: %#v", rows)
 	}

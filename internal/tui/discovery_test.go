@@ -138,10 +138,13 @@ func TestProgressiveRescanRemovesDeletedRowsAndKeepsHiddenProviders(t *testing.T
 	if len(m.allRows) != 2 || m.providers[session.ProviderClaude] || m.busy != "rescan" {
 		t.Fatalf("rescan did not replace its completed provider safely: rows=%d hidden=%v busy=%q", len(m.allRows), !m.providers[session.ProviderClaude], m.busy)
 	}
+	later := session.Row{Provider: session.ProviderCodex, ID: "later", CWD: "/work"}
+	updated, _ = m.Update(providerSessionsMsg{rows: session.ProviderSessions{Provider: session.ProviderCodex, Rows: []session.Row{later}, Append: true}, more: more})
+	m = asModel(t, updated)
 	updated, _ = m.Update(providerSessionsMsg{rows: session.ProviderSessions{Provider: session.ProviderClaude}, more: more})
 	updated, _ = asModel(t, updated).Update(providerSessionsMsg{done: true})
 	m = asModel(t, updated)
-	if len(m.allRows) != 1 || m.rescanning || m.busy != "" || m.loading {
+	if len(m.allRows) != 2 || indexOfRow(m.allRows, rows[0]) < 0 || indexOfRow(m.allRows, later) < 0 || m.rescanning || m.busy != "" || m.loading {
 		t.Fatalf("progressive rescan did not complete: rows=%d scanning=%v busy=%q", len(m.allRows), m.rescanning, m.busy)
 	}
 }

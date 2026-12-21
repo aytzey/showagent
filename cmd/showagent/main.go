@@ -446,7 +446,7 @@ func printNoSessions(stderr io.Writer, provider session.Provider) int {
 		}
 		_, _ = fmt.Fprintln(stderr, line)
 	}
-	_, _ = fmt.Fprintln(stderr, "start a conversation with a supported agent (codex, claude, gemini, opencode, mimocode, jcode, pi), then run showagent again")
+	_, _ = fmt.Fprintln(stderr, "start a conversation with a supported agent (codex, claude, gemini, opencode, mimocode, jcode, pi, angelx), then run showagent again")
 	return 1
 }
 
@@ -808,7 +808,7 @@ func usageError(stderr io.Writer, message string) int {
 }
 
 func printHelp(w io.Writer) {
-	_, _ = fmt.Fprintf(w, `showagent — browse, resume, branch, and hand off local Codex, Claude Code, Gemini CLI, Antigravity, OpenCode, MiMoCode, jcode, and Pi sessions.
+	_, _ = fmt.Fprintf(w, `showagent — browse, resume, branch, and hand off local Codex, Claude Code, Gemini CLI, Antigravity, OpenCode, MiMoCode, jcode, Pi, and AngelX sessions.
 
 Usage:
   showagent                          open the interactive session picker
@@ -871,7 +871,7 @@ Picker keys:
   enter resume · c copy the resume command · y yolo · space collapse group · / search
   n branch from the message you choose · x hand off: choose the message, preview, confirm
   o hand-off target · t scope · C compound · d/del delete · p cycle preview (first/latest/both)
-  1..8 toggle providers · r rescan · i import a web conversation · ? show/hide keys
+  1..9 toggle providers · r rescan · i import a web conversation · ? show/hide keys
   esc clear search/overlay · q quit
 
 Choosing where a branch or hand-off picks up (after n or x):
@@ -883,6 +883,7 @@ Session locations:
   codex     ~/.codex/sessions, ~/.codex/multica-sessions
                                            (override with CODEX_HOME)
   claude    ~/.claude/projects            (override with CLAUDE_HOME)
+  angelx    ~/.angelX/sessions            (override with ANGELX_HOME)
   jcode     ~/.jcode/sessions             (override with JCODE_HOME)
   opencode  ~/.local/share/opencode       (override with OPENCODE_DATA_HOME;
                                            read via the opencode CLI)

@@ -66,7 +66,7 @@ func New(version string, options ...Options) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "list_sessions",
-		Description: "List local AI coding-agent sessions (Codex, Claude Code, Gemini CLI, Antigravity, OpenCode, MiMoCode, jcode, Pi) newest first. " +
+		Description: "List local AI coding-agent sessions (Codex, Claude Code, Gemini CLI, Antigravity, OpenCode, MiMoCode, jcode, Pi, AngelX) newest first. " +
 			"Filter by provider, workspace path substring, or free-text query over workspace and first/last user message. " +
 			"Use this to find past work on a topic before pulling a session in with get_transcript or convert_session.",
 		Annotations: readOnly,
@@ -144,7 +144,7 @@ func Run(ctx context.Context, version string, options ...Options) error {
 }
 
 type listSessionsArgs struct {
-	Provider  string `json:"provider,omitempty" jsonschema:"only return sessions of this agent; one of the provider ids reported in results (codex, claude, gemini, antigravity, opencode, mimocode, jcode, pi)"`
+	Provider  string `json:"provider,omitempty" jsonschema:"only return sessions of this agent; one of the provider ids reported in results (codex, claude, gemini, antigravity, opencode, mimocode, jcode, pi, angelx)"`
 	Workspace string `json:"workspace,omitempty" jsonschema:"case-insensitive substring the session's workspace path must contain"`
 	Query     string `json:"query,omitempty" jsonschema:"case-insensitive free text matched against the workspace path and the first/last user message"`
 	Limit     int    `json:"limit,omitempty" jsonschema:"maximum sessions to return, newest first (default 25, max 100)"`
@@ -324,7 +324,7 @@ func handoffOptions(throughUser, beforeUser, maxTurns int) (session.HandoffOptio
 
 type previewConversionArgs struct {
 	ID          string `json:"id" jsonschema:"session id from list_sessions, or 'latest' for the most recent session"`
-	Target      string `json:"target" jsonschema:"provider the session would be written for: codex, claude, gemini, opencode, mimocode, jcode, or pi (antigravity sessions can be converted from, not to)"`
+	Target      string `json:"target" jsonschema:"provider the session would be written for: codex, claude, gemini, opencode, mimocode, jcode, pi, or angelx (antigravity sessions can be converted from, not to)"`
 	ThroughUser int    `json:"through_user,omitempty" jsonschema:"copy through this absolute one-based user message number, inclusive; excludes all later turns; zero or omitted keeps the conversation's end"`
 	BeforeUser  int    `json:"before_user,omitempty" jsonschema:"stop just before this absolute one-based user message number: the copy ends on the reply that precedes it; cannot be combined with through_user"`
 	MaxTurns    int    `json:"max_turns,omitempty" jsonschema:"copy only this many most recent turns, counted back from through_user or before_user when one is set; zero or omitted copies every turn"`
@@ -414,7 +414,7 @@ func branchSession(_ context.Context, _ *mcp.CallToolRequest, args branchSession
 
 type convertSessionArgs struct {
 	ID          string `json:"id" jsonschema:"session id from list_sessions, or 'latest' for the most recent session"`
-	Target      string `json:"target" jsonschema:"provider to convert the session to: codex, claude, gemini, opencode, mimocode, jcode, or pi (antigravity sessions can be converted from, not to)"`
+	Target      string `json:"target" jsonschema:"provider to convert the session to: codex, claude, gemini, opencode, mimocode, jcode, pi, or angelx (antigravity sessions can be converted from, not to)"`
 	ThroughUser int    `json:"through_user,omitempty" jsonschema:"copy through this absolute one-based user message number, inclusive; excludes all later turns; zero or omitted keeps the conversation's end"`
 	BeforeUser  int    `json:"before_user,omitempty" jsonschema:"stop just before this absolute one-based user message number: the copy ends on the reply that precedes it; cannot be combined with through_user"`
 	MaxTurns    int    `json:"max_turns,omitempty" jsonschema:"copy only this many most recent turns, counted back from through_user or before_user when one is set; zero or omitted copies every turn"`

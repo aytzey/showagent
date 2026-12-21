@@ -81,6 +81,7 @@ func setEmptyHomes(t *testing.T, root string) {
 	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "")
 	t.Setenv("MIMOCODE_HOME", filepath.Join(root, "empty-mimocode"))
 	t.Setenv("ANTIGRAVITY_HOME", filepath.Join(root, "empty-antigravity"))
+	t.Setenv("ANGELX_HOME", filepath.Join(root, "empty-angelx"))
 }
 
 func TestDiscoverFindsOpenCodeSessions(t *testing.T) {

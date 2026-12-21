@@ -1533,7 +1533,8 @@ func TestHeaderKeepsProviderTogglesAsWidthShrinks(t *testing.T) {
 	if got := header(200); !strings.Contains(got, "1 codex") || !strings.Contains(got, last) || !strings.Contains(got, "hand it to another agent") {
 		t.Fatalf("wide header should show every agent and the tagline: %q", got)
 	}
-	for _, width := range []int{140, 110, 100} {
+	// The ninth chip adds nine columns in the tight layout (" 9 angelx").
+	for _, width := range []int{140, 110, 109} {
 		if got := header(width); !strings.Contains(got, "1 codex") || !strings.Contains(got, last) {
 			t.Fatalf("width %d header should still name every agent: %q", width, got)
 		}
@@ -1564,7 +1565,7 @@ func TestHeaderStrikesThroughHiddenProviders(t *testing.T) {
 
 	hidden := asModel(t, first(m.Update(tea.KeyPressMsg(tea.Key{Code: '2'})))).headerView()
 	plain := ansi.Strip(hidden)
-	if !strings.Contains(plain, "2 claude") || !strings.Contains(plain, "7 of 8 sessions") {
+	if !strings.Contains(plain, "2 claude") || !strings.Contains(plain, fmt.Sprintf("%d of %d sessions", len(m.allRows)-1, len(m.allRows))) {
 		t.Fatalf("header lost the hidden provider or the filtered count: %q", plain)
 	}
 	if hidden == shown || !strings.Contains(hidden, m.render.theme.muted.Strikethrough(true).Padding(0, 1).Render("2 claude")) {
@@ -1616,6 +1617,7 @@ func TestEmptyViewListsScannedDirs(t *testing.T) {
 	t.Setenv("MIMOCODE_HOME", filepath.Join(root, "empty-mimocode"))
 	t.Setenv("GEMINI_CLI_HOME", filepath.Join(root, "empty-gemini"))
 	t.Setenv("ANTIGRAVITY_HOME", filepath.Join(root, "empty-antigravity"))
+	t.Setenv("ANGELX_HOME", filepath.Join(root, "empty-angelx"))
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(root, "empty-pi"))
 	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "")
 

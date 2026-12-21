@@ -38,10 +38,17 @@ until you close the picker.
 
 ## The picker fills as scans finish
 
-The picker shows sessions as each agent's scan finishes. A first scan of a
-large archive can take longer; agents that are ready remain usable while the
-others load. Press `r` to rescan in place; the cursor, search, and filters are
-kept.
+Codex sessions appear in batches, starting with recent rollout directories.
+You can open a session while older files and native revisions are still
+loading. Search covers the rows already on screen and updates as more arrive.
+The CLI and MCP return the complete sorted results after the scan.
+
+Other agents appear as their scans finish. Press `r` to rescan in place.
+The picker keeps your selection, search, and filters.
+
+When a Claude Code session returns to your home directory, the picker checks
+the last MiB for a recorded change from the project directory. It can group
+the session under that project while keeping Claude's original launch path.
 
 A missing or malformed session preview is skipped while healthy sessions
 remain visible. Leaving the picker cancels unfinished read-only database scans
@@ -51,7 +58,7 @@ and cleans up their temporary output.
 
 | Agent | Cache behavior |
 |---|---|
-| Codex, Claude Code | Session summaries are cached by file identity, change time, size, and modification time. |
+| Codex, Claude Code, AngelX | Session summaries are cached by file identity, change time, size, and modification time. |
 | OpenCode, MiMoCode | Listings refresh when the agent's database or its write-ahead log changes. |
 | OpenCode 2.x | Unchanged sessions reuse their cached previews after a database update. |
 

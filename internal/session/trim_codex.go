@@ -364,7 +364,7 @@ func codexRevisionTranscript(row Row) ([]Turn, error) {
 
 // Native revert keeps the old rollout to supply retained offsets to the new
 // revision. A directory scan must expose only the current thread identity.
-func discoverCodexRevisions(parent context.Context, root string) []Row {
+func discoverCodexRevisions(parent context.Context, root string, emit func([]Row)) []Row {
 	paths := sessionPaths(root, func(path string) bool { return filepath.Ext(path) == ".jsonl" || codexIsRevisionPath(path) })
 	revisions := make(map[string]string)
 	for _, path := range paths {
@@ -379,9 +379,15 @@ func discoverCodexRevisions(parent context.Context, root string) []Row {
 		}
 		ordinary = append(ordinary, path)
 	}
-	active := parseRowsCached(discoveryCacheKey("codex", root), ordinary, parseCodex)
-	if len(revisions) == 0 {
+	// Codex sorts rollouts into dated directories. Start with recent sessions.
+	slices.Reverse(ordinary)
+	active := parseRowsCachedContext(parent, discoveryCacheKey("codex", root), ordinary, parseCodex, emit)
+	if len(revisions) == 0 || parent.Err() != nil {
 		return active
+	}
+	if emit != nil && len(active) > 0 {
+		emit(active)
+		active = nil
 	}
 	key := discoveryCacheKey("codex:revisions", root)
 	var previous map[string]cachedDiscoveryRow

@@ -63,7 +63,7 @@ func defaultKeys() keyMap {
 		Yolo:     key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "yolo")),
 		Providers: key.NewBinding(
 			key.WithKeys(providerFilterKeys()...),
-			key.WithHelp("1-8", "providers"),
+			key.WithHelp("1-9", "providers"),
 		),
 		Rescan: key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "rescan")),
 		Help:   key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "help")),
