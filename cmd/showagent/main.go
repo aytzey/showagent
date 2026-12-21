@@ -23,7 +23,7 @@ import (
 var version = "dev"
 
 const (
-	usageLine              = "usage: showagent [demo | list [--provider AGENT] [--workspace PATH] [--query TEXT] [--json] | messages <id|latest> [--all] [--json] | transcript <id|latest> [--max-turns N] [--json|--markdown] | resume <id|latest> [--yolo] | branch <id|latest> [--through-user N|--before-user N] [--scope all|last:N] [--dry-run|--open] [--yolo] | convert <id|latest> --to <provider> [--through-user N|--before-user N] [--scope all|last:N] [--dry-run|--open] [--yolo] | import (--url URL|--file PATH|--stdin) (--to PROVIDER --cwd DIR|--into PROVIDER:ID) [--dry-run] | info <id|latest> [--yolo] | mcp [--read-only] [--allow-secrets] | update | setup]"
+	usageLine              = "usage: showagent [demo | wrapped [YEAR|--demo] | list [--provider AGENT] [--workspace PATH] [--query TEXT] [--json] | messages <id|latest> [--all] [--json] | transcript <id|latest> [--max-turns N] [--json|--markdown] | resume <id|latest> [--yolo] | branch <id|latest> [--through-user N|--before-user N] [--scope all|last:N] [--dry-run|--open] [--yolo] | convert <id|latest> --to <provider> [--through-user N|--before-user N] [--scope all|last:N] [--dry-run|--open] [--yolo] | import (--url URL|--file PATH|--stdin) (--to PROVIDER --cwd DIR|--into PROVIDER:ID) [--dry-run] | info <id|latest> [--yolo] | mcp [--read-only] [--allow-secrets] | update | setup]"
 	defaultTranscriptTurns = 50
 	maxTranscriptTurns     = 500
 )
@@ -56,6 +56,8 @@ func runWithInput(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 		return 0
 	case "list":
 		return runList(args[1:], stdout, stderr)
+	case "wrapped":
+		return runWrapped(args[1:], stdout, stderr)
 	case "demo":
 		if len(args) != 1 {
 			return usageError(stderr, "demo takes no arguments")
@@ -813,6 +815,7 @@ func printHelp(w io.Writer) {
 Usage:
   showagent                          open the interactive session picker
   showagent demo                     try a sample Codex to Claude hand-off without an account
+  showagent wrapped [YEAR|--demo]    save a local year in coding agents with PNG and SVG downloads
   showagent list [--provider AGENT] [--workspace PATH] [--query TEXT] [--json]
                                      find sessions by agent, part of a workspace path,
                                      or text in the path or first/last user prompt

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>Showagent Wrapped · {{.Year}}</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#131020;color:#fff3df;font:17px/1.55 Lato,"Avenir Next","Segoe UI",sans-serif;color-scheme:dark}
+main{max-width:1080px;margin:4vh auto;padding:0 clamp(16px,4vw,40px)}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav[hidden]{display:none}
+header{margin-bottom:20px}
+h1{margin:0;font-size:clamp(23px,4vw,32px);letter-spacing:-.04em}
+button{font:inherit;font-size:16px;font-weight:700;padding:10px 17px;border:1px solid #786d85;border-radius:6px;background:transparent;color:inherit;cursor:pointer}
+button:first-child{background:#ffce73;color:#221335;border-color:#ffce73}
+button:hover{border-color:#fff4d9;background:#fff4d9;color:#221335}
+button:disabled{opacity:.6}
+:focus-visible{outline:3px solid #79e1cc;outline-offset:4px}
+#city{display:block;width:100%;height:auto;border-radius:10px}
+p{color:#c8c1d7;margin:16px 0}
+#status:empty{display:none}
+details{border-top:1px solid #41394f;padding:14px 0}
+summary{cursor:pointer;font-weight:bold}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{text-align:right;padding:7px 10px;border-bottom:1px solid #41394f}
+th:first-child{text-align:left;padding-left:0;position:sticky;left:0;background:#131020}
+thead th{color:#ffce73}
+a{color:#ffce73}
+@media(max-width:560px){main{margin:20px auto}nav,button{flex:1}nav{min-width:100%}button{padding:10px 5px}body{font-size:16px}}
+</style>
+<main>
+<header>
+<h1>{{if .Sample}}Sample skyline{{else}}Your coding skyline{{end}} · {{.Year}}</h1>
+<nav aria-label="Download your skyline" hidden>
+<button type="button" id="png">Download PNG</button>
+<button type="button" id="svg">Download SVG</button>
+</nav>
+</header>
+<svg xmlns="http://www.w3.org/2000/svg" id="city" width="1200" height="752" viewBox="0 0 1200 752" role="img" aria-labelledby="title desc" font-family="Lato, Avenir Next, Segoe UI, sans-serif" fill="#fff2df">
+<title id="title">{{if .Sample}}Sample · {{end}}Showagent Wrapped {{.Year}}</title>
+<desc id="desc">{{.Sessions}} session{{if ne .Sessions 1}}s{{end}} across {{.Workspaces}} workspace{{if ne .Workspaces 1}}s{{end}}. Monthly totals by last update. {{range .Months}}{{.Name}} {{.Total}}. {{end}}{{range .Agents}}{{.Name}} {{.Total}}. {{end}}</desc>
+<defs>
+<linearGradient id="sky" x2="0" y2="100%">
+<stop stop-color="#13112d"/><stop offset=".35" stop-color="#30204f"/>
+<stop offset=".55" stop-color="#744173"/><stop offset=".74" stop-color="#df7074"/>
+<stop offset=".92" stop-color="#ffc170"/><stop offset="1" stop-color="#ffda8e"/>
+</linearGradient>
+<linearGradient id="dusk" x2="0" y2="100%">
+<stop stop-color="#fff1b1"/><stop offset="1" stop-color="#ff9a6d"/>
+</linearGradient>
+<pattern id="stars" width="359" height="193" patternUnits="userSpaceOnUse" fill="#ffd39d">
+<path d="M77 23h2v2h-2zM151 72h3v3h-3zM315 144h2v2h-2zM96 166h2v2h-2zM244 112h3v3h-3zM27 112h2v2h-2zM196 12h2v2h-2zM331 47h3v3h-3z"/>
+<path opacity=".65" d="M58 56h2v2h-2zM166 144h2v2h-2zM126 101h2v2h-2zM293 62h2v2h-2zM270 37h2v2h-2zM20 187h3v3h-3z"/>
+</pattern>
+<path id="spark" d="M-2-9h4v7h7v4H2v7h-4V2h-7v-4h7z"/>
+<clipPath id="sun"><circle cx="819" cy="443" r="139"/></clipPath>
+<pattern id="windows" width="10" height="9" patternUnits="userSpaceOnUse">
+<path fill="#16132b" d="M0 0h10v3H0zM0 0h4v9H0z"/>
+</pattern>
+<pattern id="district" width="341" height="152" patternUnits="userSpaceOnUse">
+<path fill="#342143" d="M0 152V95h14V77h9V50h16v27h11v34h12V90h16V64h7V32h9V16h3v16h11v32h7v38h13V70h21v19h9v46h13V86h7V74h26v12h5v26h14V52h10V40h7V21h3v19h8v12h13v45h10V79h28v44h9V62h18v12h8v78z"/>
+<path fill="#e58576" d="M89 40h4v5h-4zm0 10h4v5h-4zm12 0h4v5h-4zm-12 24h4v5h-4zm48 8h4v5h-4zM230 61h4v5h-4zm10 0h4v5h-4zm10 10h4v5h-4zm-10 0h4v5h-4zm-10 10h4v5h-4zM319 72h4v4h-4z"/>
+</pattern>
+</defs>
+<path fill="#151328" d="M0 0h1200v752H0z"/>
+<path fill="url(#sky)" d="M0 0h1200v544H0z"/>
+<path opacity=".45" fill="url(#stars)" d="M0 0h1200v390H0z"/>
+<g fill="#ffdbad">
+<use href="#spark" x="580" y="65"/><use href="#spark" x="376" y="235"/><use href="#spark" x="1136" y="212"/><use href="#spark" x="686" y="164"/>
+<path d="M475 103l65-29-55 29h-10zM1001 235l35-16-29 16z"/>
+</g>
+<g clip-path="url(#sun)">
+<path fill="url(#dusk)" d="M675 304h285v88H675zM675 396h285v23H675zM675 425h285v19H675zM675 452h285v16H675zM675 477h285v12H675zM675 501h285v9H675z"/>
+</g>
+<path fill="#ffb596" opacity=".44" d="M0 311h74v-6h55v-7h45v7h64v6h57v6H0zM0 330h106v5H0zM237 340h116v5H237zM850 365h70v-7h98v-6h46v6h136v10H850zM981 378h93v4h-93zM391 388h94v5h-94z"/>
+<path fill="#975174" d="M0 388h26v12h18v10h20v10h32v14h29v9h35v7h102v-9h45v-9h42v-12h28v-11h36v10h22v11h23v8h64v19h35v8h90v-9h70v-7h105v13h69v-14h45v-8h61v-16h53v-9h42v-13h34v-13h34v155H0z"/>
+<g transform="translate(0 392)"><path fill="url(#district)" opacity=".82" d="M0 0h1200v152H0z"/></g>
+<g transform="translate(47 448) scale(.72)"><path fill="url(#district)" d="M-70 0h1700v152H-70z"/></g>
+<g transform="translate(56 42)" fill="#ffce73">
+<path d="M0 0h7v6h7v6h7v7h-7v6H7v6H0v-9h7v-3h6v-7H7V9H0zm25 24h19v7H25z"/>
+<text x="57" y="27" font-size="34" font-weight="900" letter-spacing="-1" fill="#fff2df">showagent</text>
+<text x="252" y="25" font-size="21" font-weight="900" letter-spacing="3">WRAPPED</text>
+</g>
+<text x="1142" y="155" text-anchor="end" font-size="132" font-weight="900" letter-spacing="-6" fill="#ffda91">{{.Year}}</text>
+<g font-weight="900" font-size="72" letter-spacing="-2">
+<text x="54" y="168" {{if gt .Sessions 99999}}font-size="50"{{end}}>{{.Sessions}}</text>
+<text x="327" y="168" {{if gt .Workspaces 99999}}font-size="50"{{end}}>{{.Workspaces}}</text>
+<text x="590" y="168">{{len .Agents}}</text>
+</g>
+<g font-size="18" font-weight="700" letter-spacing="2.5" fill="#f4cedb">
+<text x="58" y="201">SESSION{{if ne .Sessions 1}}S{{end}}</text><text x="331" y="201">WORKSPACE{{if ne .Workspaces 1}}S{{end}}</text><text x="593" y="201">AGENT{{if ne (len .Agents) 1}}S{{end}}</text>
+</g>
+{{range $i, $m := .Months}}
+<g transform="translate({{.X}} 0)">
+{{if .Total}}
+<g transform="translate(0 {{.Y}})">
+<path fill="#151328" d="M0 0h69v275H0zM5 0v-6h59v6z"/>
+<path fill="#46365f" d="M69 0h7v275h-7z"/>
+<path fill="#ffac85" d="M0 0h2v275H0zM2 0h67v2H2z"/>
+{{if eq (mod $i 3) 0}}<path fill="#19132d" d="M11-6v-11h14v11zm5-11v-18h3v18z"/><path fill="#ffaaa0" d="M15-39h5v5h-5z"/>
+{{else if eq (mod $i 3) 1}}<path fill="#19132d" d="M10-6v-6h39v6zm44-6v-5h5v11h-5z"/>
+{{else}}<path fill="#19132d" d="M42-6v-10h17v10zm-29 0v-6h15v6z"/>{{end}}
+<text x="37" y="-28" font-size="{{if gt .Total 9999}}16{{else}}21{{end}}" text-anchor="middle" font-weight="900" stroke="#321d42" stroke-width="4" paint-order="stroke">{{.Total}}</text>
+</g>
+{{range .Bands}}<rect x="9" y="{{.Y}}" width="50" height="{{.Height}}" fill="{{.Color}}"/>{{end}}
+<rect x="9" y="{{.Y}}" width="50" height="262" fill="url(#windows)"/>
+{{end}}
+</g>
+{{end}}
+<path fill="#151328" d="M0 544h1200v208H0z"/>
+<g fill="#d6bbd5" font-weight="700" font-size="19" text-anchor="middle" letter-spacing="1">
+{{range .Months}}<text x="{{.X}}" dx="37" y="576">{{.Name}}</text>{{end}}
+</g>
+{{range .Agents}}
+<g transform="translate({{.X}} {{.Y}})" font-size="21" font-weight="700">
+<path fill="{{.Color}}" d="M0-15h15V0H0z"/>
+<text x="24">{{.Name}}<tspan dx="10" fill="{{.Color}}" font-weight="900">{{.Total}}</tspan></text>
+</g>
+{{end}}
+<path stroke="#504460" d="M56 684H1144"/>
+<g font-size="18" font-weight="700">
+<text x="56" y="724" fill="#c0b3d0">{{if .Sample}}Sample · {{end}}Sessions by last update · Square root scale</text>
+<text x="1144" y="724" text-anchor="end" fill="#ffda91">github.com/aytzey/showagent</text>
+</g>
+</svg>
+<p role="status" id="status"></p>
+<p>Each tower counts sessions last updated that month in local time. Window colors show the agent mix. {{if .Sample}}These are sample numbers. Run <code>showagent wrapped</code> for yours.{{else}}This report contains counts and agent names only.{{end}}</p>
+<details>
+<summary>Monthly counts by agent</summary>
+<div class="scroll" tabindex="0" role="region" aria-label="Session counts">
+<table>
+<thead><tr><th scope="col">Agent</th>{{range .Months}}<th scope="col">{{.Name}}</th>{{end}}<th scope="col">Total</th></tr></thead>
+<tbody>{{range .Agents}}<tr><th scope="row">{{.Name}}</th>{{range .Months}}<td>{{.}}</td>{{end}}<td>{{.Total}}</td></tr>{{end}}</tbody>
+<tfoot><tr><th scope="row">Total</th>{{range .Months}}<td>{{.Total}}</td>{{end}}<td>{{.Sessions}}</td></tr></tfoot>
+</table>
+</div>
+</details>
+<p><a href="https://github.com/aytzey/showagent">Showagent on GitHub</a></p>
+</main>
+<script>
+const city = document.getElementById('city')
+const statusLine = document.getElementById('status')
+document.querySelector('nav').hidden = false
+async function save(button) {
+  const format = button.id
+  const source = new XMLSerializer().serializeToString(city)
+  const svg = URL.createObjectURL(new Blob([source], {type:'image/svg+xml'}))
+  const link = document.createElement('a')
+  button.disabled = true
+  try {
+    link.href = svg
+    if (format === 'png') {
+      const image = new Image()
+      image.src = svg
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = 2400
+      canvas.height = 1504
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+      // Some browsers substitute noise when canvas export is blocked.
+      const [r,g,b,a] = ctx.getImageData(0,0,1,1).data
+      if (a !== 255 || Math.abs(r-19)+Math.abs(g-17)+Math.abs(b-45) > 20) throw Error()
+      const png = await new Promise(resolve => canvas.toBlob(resolve))
+      if (!png || png.size > canvas.width * canvas.height) throw Error()
+      link.href = URL.createObjectURL(png)
+    }
+    link.download = 'showagent-wrapped-{{if .Sample}}sample-{{end}}{{.Year}}.' + format
+    link.click()
+    statusLine.textContent = 'Download requested for ' + link.download
+  } catch {
+    statusLine.textContent = 'Image export failed. Try Download SVG or open this report in another browser.'
+  } finally {
+    button.disabled = false
+    setTimeout(() => { URL.revokeObjectURL(svg); URL.revokeObjectURL(link.href) }, 30000)
+  }
+}
+for (const button of document.querySelectorAll('button')) button.onclick = () => save(button)
+</script>
+</html>

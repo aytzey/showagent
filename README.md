@@ -3,28 +3,21 @@
 
 **Switch coding agents mid-task and keep the conversation.**
 
-Hit your Claude Code limit halfway through a fix? Find the conversation in your
-terminal and open it in Codex as a native session in the same workspace. Or
-branch from an earlier user message and take the conversation in a new
-direction.
-
-The picker reads [nine agents' local histories](#supported-agents), including
-Gemini CLI, OpenCode, Antigravity, Pi, and AngelX.
+Hit your Claude Code limit halfway through a fix? Open the conversation in
+Codex as a native session in the same workspace. Search [nine agents' local
+histories](#supported-agents) in one terminal picker, or branch from an
+earlier message to try a different approach.
 
 [![CI](https://github.com/aytzey/showagent/actions/workflows/ci.yml/badge.svg)](https://github.com/aytzey/showagent/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/aytzey/showagent)](https://github.com/aytzey/showagent/releases/latest)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+[Install](#install) · [First hand-off](#quick-start) · [Your coding skyline](#your-coding-skyline) · [CLI reference](docs/cli-reference.md)
+
 ![The picker shows the source workspace, the last user request, and the 11 turns that will move from Codex to Claude Code.](docs/handoff-preview.png)
 
-[Watch a 23-second hand-off](docs/demo.gif) in the real picker with sample
-sessions and simulated agent CLI output. See the [real CLI compatibility
-checks](docs/compatibility.md) for tests with installed agents.
-
-**Try it with an empty history.** Run `showagent demo` to move a sample checkout
-bug from Codex into a temporary Claude Code session and read back the three
-messages. It works offline without either agent installed. The demo, workspace
-views, and list filters require showagent v0.18.0 or newer.
+[Watch a 23-second hand-off](docs/demo.gif) with sample sessions and simulated
+CLI output, or see the [checks with installed agents](docs/compatibility.md).
 
 ## Install
 
@@ -34,8 +27,15 @@ views, and list filters require showagent v0.18.0 or newer.
 curl -fsSL https://raw.githubusercontent.com/aytzey/showagent/main/scripts/install.sh | sh
 ```
 
-With Homebrew, run `brew install aytzey/tap/showagent`. Check with
-`showagent --version`, then run `showagent` to open the picker.
+**Homebrew**
+
+```sh
+brew install aytzey/tap/showagent
+```
+
+Run `showagent` to open the picker. **No saved sessions yet?** Try
+`showagent demo` to move a sample checkout bug from Codex to a temporary
+Claude Code session. It works offline without either agent installed.
 
 The shell installer verifies the release checksum and normally installs to
 `~/.local/bin`. If your shell can't find `showagent`, add that directory to
@@ -60,6 +60,23 @@ Release assets include `SHA256SUMS`. To check build provenance for a current
 release asset, run `gh attestation verify FILE --repo aytzey/showagent`.
 
 </details>
+
+## Your coding skyline
+
+Which month did you switch agents? **Showagent Wrapped** turns a year of local
+sessions into a skyline. Each tower is a month. The window colors show which
+agents you used.
+
+```sh
+showagent wrapped
+```
+
+Open the printed file link to see exact counts or save a PNG or SVG. The
+report leaves out prompts, paths and session IDs. Nothing is uploaded.
+Try `showagent wrapped --demo` for the example below, or pick a year with
+`showagent wrapped 2025`. [How sessions count](docs/cli-reference.md#showagent-wrapped) · v0.21.0+
+
+![Sample 2026 skyline with 1,079 sessions across Codex, Claude, Gemini and OpenCode. December is the busiest month with 155 sessions.](docs/wrapped.png)
 
 ## Quick start
 
