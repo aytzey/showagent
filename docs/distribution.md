@@ -7,19 +7,21 @@ has not been released yet.
 
 ## Channel snapshot
 
-Checked on 2026-12-12.
+Checked on 2026-12-21.
 
 | Channel | Observed version | What to verify |
 |---|---|---|
-| GitHub latest / shell installer | v0.19.0 | All 17 release assets passed checksum and build provenance verification. The installer produced the same Linux amd64 binary as the release. [Release workflow](https://github.com/aytzey/showagent/actions/runs/48877524135) |
-| `go install ...@latest` | v0.19.0 | The public Go module proxy resolves v0.19.0. The installed CLI reports `showagent v0.19.0`. |
-| Homebrew tap | 0.19.0 | The formula uses the four verified archive checksums. Ubuntu and macOS installed and tested the formula. [Formula](https://github.com/aytzey/homebrew-tap/blob/main/Formula/showagent.rb) · [Install checks](https://github.com/aytzey/homebrew-tap/actions/runs/48878629394) |
-| MCP bundles, MCP Registry and repository `server.json` | 0.19.0 | The registry lists this version as active and latest. All five bundle URLs and hashes match the release manifest. [Registry publication](https://github.com/aytzey/showagent/actions/runs/48878302510) |
+| GitHub latest / shell installer | v0.20.0 | All 17 release assets passed checksum and build provenance verification. The installer produced the same Linux amd64 binary as the release. [Release workflow](https://github.com/aytzey/showagent/actions/runs/50831387328) |
+| `go install ...@latest` | v0.20.0 | The public Go module proxy resolves v0.20.0. The installed CLI reports `showagent v0.20.0`. |
+| Homebrew tap | 0.20.0 | The formula uses the four verified archive checksums. Ubuntu and macOS installed and tested the formula. [Formula](https://github.com/aytzey/homebrew-tap/blob/main/Formula/showagent.rb) · [Install checks](https://github.com/aytzey/homebrew-tap/actions/runs/50832489891) |
+| MCP bundles, MCP Registry and repository `server.json` | 0.20.0 | The registry lists this version as active and latest. All five bundle URLs and hashes match the release manifest. [Registry publication](https://github.com/aytzey/showagent/actions/runs/50832414647) |
 
 Features differ between versions, so compare the feature a channel actually
 advertises rather than requiring unrelated packages to have identical version
 numbers:
 
+- Starting with v0.20.0, the picker loads [Codex sessions in batches](discovery.md#the-picker-fills-as-scans-finish),
+  supports AngelX and keeps recent Claude Code projects grouped when a session returns home.
 - Starting with v0.19.0, `showagent resume` and Enter in the picker can keep the
   same Claude Code session ID after a [previously approved organization switch](../README.md#resume-a-claude-code-session-after-changing-organizations).
 - The three workspace views, the offline demo and the session list filters are available in v0.18.0.
