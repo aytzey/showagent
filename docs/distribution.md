@@ -14,7 +14,7 @@ Checked on 2026-12-21.
 | GitHub latest / shell installer | v0.20.0 | All 17 release assets passed checksum and build provenance verification. The installer produced the same Linux amd64 binary as the release. [Release workflow](https://github.com/aytzey/showagent/actions/runs/50831387328) |
 | `go install ...@latest` | v0.20.0 | The public Go module proxy resolves v0.20.0. The installed CLI reports `showagent v0.20.0`. |
 | Homebrew tap | 0.20.0 | The formula uses the four verified archive checksums. Ubuntu and macOS installed and tested the formula. [Formula](https://github.com/aytzey/homebrew-tap/blob/main/Formula/showagent.rb) · [Install checks](https://github.com/aytzey/homebrew-tap/actions/runs/50832489891) |
-| MCP bundles, MCP Registry and repository `server.json` | 0.19.0 | The registry lists this version as active and latest. All five bundle URLs and hashes match the release manifest. [Registry publication](https://github.com/aytzey/showagent/actions/runs/48878302510) |
+| MCP bundles, MCP Registry and repository `server.json` | 0.20.0 | The registry lists this version as active and latest. All five bundle URLs and hashes match the release manifest. [Registry publication](https://github.com/aytzey/showagent/actions/runs/50832414647) |
 
 Features differ between versions, so compare the feature a channel actually
 advertises rather than requiring unrelated packages to have identical version
