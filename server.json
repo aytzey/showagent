@@ -8,49 +8,49 @@
     "source": "github"
   },
   "websiteUrl": "https://github.com/aytzey/showagent#install",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/aytzey/showagent/releases/download/v0.20.0/showagent_v0.20.0_linux_amd64.mcpb",
-      "version": "0.20.0",
-      "fileSha256": "606e2a342efbe409d21b2797a80b911b8c7cc63ea60709a3fafc861d4ff1aae7",
+      "identifier": "https://github.com/aytzey/showagent/releases/download/v0.21.0/showagent_v0.21.0_linux_amd64.mcpb",
+      "version": "0.21.0",
+      "fileSha256": "83d076415786435a12549b08393413b619d875ffc5575c0e852bfa98d4fe18b0",
       "transport": {
         "type": "stdio"
       }
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/aytzey/showagent/releases/download/v0.20.0/showagent_v0.20.0_linux_arm64.mcpb",
-      "version": "0.20.0",
-      "fileSha256": "af32f9fc46f687b733039254ad8d42c45a8c464dc89363946b7c3449f2923477",
+      "identifier": "https://github.com/aytzey/showagent/releases/download/v0.21.0/showagent_v0.21.0_linux_arm64.mcpb",
+      "version": "0.21.0",
+      "fileSha256": "8ced59f0e7ca2cd110ee344f11f538f2b0eedb822a44561a393f484583e838a2",
       "transport": {
         "type": "stdio"
       }
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/aytzey/showagent/releases/download/v0.20.0/showagent_v0.20.0_darwin_amd64.mcpb",
-      "version": "0.20.0",
-      "fileSha256": "aa6bb1654f9bb613dbabadfd7ed09ad8bbf58a3b644c3398eacf59600d4f6e3b",
+      "identifier": "https://github.com/aytzey/showagent/releases/download/v0.21.0/showagent_v0.21.0_darwin_amd64.mcpb",
+      "version": "0.21.0",
+      "fileSha256": "68cf9d23e18fe008d9e8995b849485348705d7c1a437ec29128816affaff8b39",
       "transport": {
         "type": "stdio"
       }
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/aytzey/showagent/releases/download/v0.20.0/showagent_v0.20.0_darwin_arm64.mcpb",
-      "version": "0.20.0",
-      "fileSha256": "47fc9fcccb5c4a89227d76c18ca2b9e9f3b586aa32e0d06fda56813fec10dc17",
+      "identifier": "https://github.com/aytzey/showagent/releases/download/v0.21.0/showagent_v0.21.0_darwin_arm64.mcpb",
+      "version": "0.21.0",
+      "fileSha256": "0f4198ba023bc8113061fc92aaf3fff3b61ad0d1aa1fccf9b28e3ccf13cd2397",
       "transport": {
         "type": "stdio"
       }
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/aytzey/showagent/releases/download/v0.20.0/showagent_v0.20.0_windows_amd64.mcpb",
-      "version": "0.20.0",
-      "fileSha256": "bc2c299398e112f4e4cfafae2a546e3efb8f3f086434c121c8e0d1e1697f5a6a",
+      "identifier": "https://github.com/aytzey/showagent/releases/download/v0.21.0/showagent_v0.21.0_windows_amd64.mcpb",
+      "version": "0.21.0",
+      "fileSha256": "c2ca19cc40bd811f72175cc83c2f813de0edf3ad16f5a32eb401fc133f056621",
       "transport": {
         "type": "stdio"
       }
