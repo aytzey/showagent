@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v7.0.0
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -27,12 +27,12 @@ jobs:
           mkdir -p demo/.build
           go build -o demo/.build/showagent ./cmd/showagent
       - name: Record isolated sample sessions
-        uses: charmbracelet/vhs-action@f6d7db07a432fcd3b06772628d36a57f96d95dcf
+        uses: charmbracelet/vhs-action@0aaf74bab0f8f2acdeb31659800925cce8923073
         with:
           version: v0.11.0
           path: demo/demo.tape
       - name: Record isolated branch sample
-        uses: charmbracelet/vhs-action@f6d7db07a432fcd3b06772628d36a57f96d95dcf
+        uses: charmbracelet/vhs-action@0aaf74bab0f8f2acdeb31659800925cce8923073
         with:
           version: v0.11.0
           path: demo/branch.tape
